@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>תרגול מתמטיקה — כיתה ד׳</title>
+<style>
+  :root{
+    --bg:#f3f6ff; --card:#ffffff; --ink:#1f2a44; --muted:#6b7596;
+    --good:#1aa85a; --good-bg:#e6f8ee; --bad:#e23b4e; --bad-bg:#fdeaec;
+    --shadow:0 10px 30px rgba(31,42,68,.10); --radius:22px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Arial Hebrew","Heebo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh;
+    padding:16px; line-height:1.5;
+  }
+  .ltr{direction:ltr; display:inline-block; unicode-bidi:isolate;}
+  .wrap{max-width:720px; margin:0 auto;}
+  .hidden{display:none !important;}
+
+  /* ===== Header ===== */
+  .topbar{display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap;}
+  .topbar h1{font-size:22px; margin:0; flex:1;}
+  .btn{
+    border:none; cursor:pointer; font-family:inherit; font-weight:700;
+    border-radius:16px; padding:12px 18px; font-size:17px; transition:transform .08s, box-shadow .15s, background .15s;
+  }
+  .btn:active{transform:scale(.96);}
+  .btn-ghost{background:#e9edfb; color:var(--ink);}
+  .btn-ghost:hover{background:#dde3f8;}
+  .btn-primary{background:#4f6bff; color:#fff; box-shadow:0 6px 16px rgba(79,107,255,.35);}
+  .btn-primary:hover{background:#3f5bf0;}
+
+  /* ===== Home ===== */
+  .hero{background:linear-gradient(135deg,#6a8cff,#8a63ff); color:#fff; border-radius:var(--radius);
+        padding:22px; box-shadow:var(--shadow); margin-bottom:18px;}
+  .hero h2{margin:0 0 6px; font-size:26px;}
+  .hero p{margin:0; opacity:.95;}
+  .namerow{margin-top:14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .nameinp{font-family:inherit; font-size:16px; font-weight:700; padding:10px 14px; border:none; border-radius:14px;
+           width:min(260px,70%); color:var(--ink);}
+  .nameinp:focus{outline:3px solid rgba(255,255,255,.6);}
+  .namebtn{background:#fff; color:#4f6bff;}
+  .namebtn:hover{background:#eef1ff;}
+  .namechg{background:rgba(255,255,255,.22); color:#fff; border:none; cursor:pointer; font-family:inherit;
+           font-weight:700; font-size:14px; padding:7px 14px; border-radius:999px;}
+  .namechg:hover{background:rgba(255,255,255,.32);}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media(max-width:520px){.grid{grid-template-columns:1fr;}}
+  .topic-card{
+    background:var(--card); border-radius:var(--radius); padding:20px; cursor:pointer;
+    box-shadow:var(--shadow); border:3px solid transparent; transition:transform .1s, border-color .15s;
+    text-align:right;
+  }
+  .topic-card:hover{transform:translateY(-3px);}
+  .topic-card .emoji{font-size:40px; line-height:1;}
+  .topic-card h3{margin:10px 0 4px; font-size:21px;}
+  .topic-card p{margin:0; color:var(--muted); font-size:14px;}
+
+  /* ===== Exercise ===== */
+  .scorebar{display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap;}
+  .pill{background:#fff; border-radius:999px; padding:8px 14px; font-weight:800; box-shadow:var(--shadow); font-size:15px;}
+  .pill.streak{color:#e8851a;}
+
+  .levelsel{display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+  .levellabel{font-weight:800; color:var(--muted); font-size:15px;}
+  .lvbtn{border:2px solid #e2e7fb; background:#fff; border-radius:999px; padding:8px 16px; font-weight:800; font-size:15px; cursor:pointer; color:var(--ink);}
+  .lvbtn.active{background:#1f2a44; color:#fff; border-color:#1f2a44;}
+
+  .subchips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
+  .chip{background:#fff; border:2px solid #e2e7fb; border-radius:999px; padding:7px 13px; cursor:pointer; font-size:14px; font-weight:700; color:var(--muted);}
+  .chip.active{background:#4f6bff; border-color:#4f6bff; color:#fff;}
+
+  .qcard{background:var(--card); border-radius:var(--radius); padding:24px; box-shadow:var(--shadow);}
+  .qprompt{font-size:22px; font-weight:800; margin-bottom:20px; text-align:center;}
+  .qprompt b{color:#3f5bf0;}
+  .expr{font-size:30px; font-weight:800;}
+  svg{max-width:100%; height:auto; display:block; margin:12px auto;}
+  #qbody svg, .qprompt svg{max-height:230px;}
+  .fracbox svg{max-height:110px; margin:8px auto;}
+
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  @media(max-width:440px){.choices{grid-template-columns:1fr;}}
+  .choice{
+    background:#f5f7ff; border:3px solid #e2e7fb; border-radius:16px; padding:16px; font-size:22px; font-weight:800;
+    cursor:pointer; text-align:center; transition:transform .08s, border-color .12s, background .12s; min-height:60px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .choice:hover{border-color:#b9c4f5;}
+  .choice:active{transform:scale(.97);}
+  .choice.correct{background:var(--good-bg); border-color:var(--good); color:var(--good);}
+  .choice.wrong{background:var(--bad-bg); border-color:var(--bad); color:var(--bad);}
+  .choice:disabled{cursor:default;}
+
+  .inrow{display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap;}
+  .ans-input{
+    font-family:inherit; font-size:30px; font-weight:800; text-align:center; width:200px; padding:12px;
+    border:3px solid #e2e7fb; border-radius:16px; direction:ltr;
+  }
+  .ans-input:focus{outline:none; border-color:#4f6bff;}
+
+  .feedback{margin-top:18px; text-align:center; font-size:20px; font-weight:800; min-height:28px;}
+  .feedback.good{color:var(--good);}
+  .feedback.bad{color:var(--bad);}
+  .note{font-size:16px; font-weight:600; color:var(--muted); margin-top:6px;}
+  .nextrow{margin-top:18px; text-align:center;}
+
+  .fracbox{display:flex; gap:16px; justify-content:center; align-items:center; flex-wrap:wrap;}
+  .frac{display:inline-flex; flex-direction:column; align-items:center; font-weight:800; font-size:26px; line-height:1;}
+  .frac .num{border-bottom:3px solid currentColor; padding:0 6px 2px;}
+  .frac .den{padding:2px 6px 0;}
+
+  .confetti{font-size:46px; text-align:center; height:0; overflow:visible;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="hero">
+      <h2 id="heroGreet">היי! 👋</h2>
+      <p>נתרגל למבחן במתמטיקה. בוחרים נושא, בוחרים רמה — ומתחילים! כל פעם שאלות חדשות.</p>
+      <div class="namerow" id="nameRow"></div>
+    </div>
+    <div class="grid" id="topicGrid"></div>
+  </section>
+
+  <!-- EXERCISE -->
+  <section id="exercise" class="hidden">
+    <div class="topbar">
+      <button class="btn btn-ghost" onclick="goHome()">◀ חזרה</button>
+      <h1 id="exTitle"></h1>
+    </div>
+    <div class="scorebar">
+      <span class="pill">✅ <span id="scoreCorrect">0</span>/<span id="scoreTotal">0</span></span>
+      <span class="pill streak">🔥 <span id="scoreStreak">0</span></span>
+    </div>
+    <div class="levelsel" id="levelsel"></div>
+    <div class="subchips" id="subchips"></div>
+    <div class="confetti" id="confetti"></div>
+    <div class="qcard">
+      <div class="qprompt" id="qprompt"></div>
+      <div id="qbody"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="nextrow" id="nextrow"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+"use strict";
+
+/* ========================= Helpers ========================= */
+function rint(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function shuffle(arr){arr=arr.slice();for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+function fmt(n){return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");}
+function uniq(arr){return [...new Set(arr)];}
+function fracHTML(n,d){return `<span class="frac"><span class="num">${n}</span><span class="den">${d}</span></span>`;}
+// level picker: returns the value matching the level ('easy'|'med'|'hard')
+function lv(L,easy,med,hard){return L==='easy'?easy:(L==='hard'?hard:med);}
+
+// Build an MC question from one correct value + distractors (numbers), de-duped.
+function mcFromNumbers(correct, distractors, formatter){
+  formatter = formatter || (x=>fmt(x));
+  let opts = uniq([correct, ...distractors]).filter(x=>x!==null && x!==undefined);
+  const others = shuffle(opts.filter(x=>x!==correct)).slice(0,3);
+  const finalVals = shuffle([correct, ...others]);
+  return finalVals.map(v=>({html:formatter(v), correct:v===correct}));
+}
+
+/* ========================= SVG builders ========================= */
+function svgNumberLine(start,step,markIndex){
+  const W=560,H=120,pad=40,n=10;
+  const x=i=>pad+i*((W-2*pad)/n);
+  let ticks="";
+  for(let i=0;i<=n;i++){ticks+=`<line x1="${x(i)}" y1="60" x2="${x(i)}" y2="75" stroke="#1f2a44" stroke-width="2"/>`;}
+  const mx=x(markIndex);
+  const arrow=`<polygon points="${mx-10},30 ${mx+10},30 ${mx},52" fill="#e23b4e"/>
+               <text x="${mx}" y="22" text-anchor="middle" font-size="22" font-weight="800" fill="#e23b4e">?</text>`;
+  const endLabel=`<text x="${x(0)}" y="100" text-anchor="middle" font-size="16" font-weight="700" dir="ltr">${fmt(start)}</text>
+                  <text x="${x(n)}" y="100" text-anchor="middle" font-size="16" font-weight="700" dir="ltr">${fmt(start+n*step)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    <line x1="${pad-10}" y1="68" x2="${W-pad+16}" y2="68" stroke="#1f2a44" stroke-width="3"/>
+    <polygon points="${W-pad+16},68 ${W-pad+2},62 ${W-pad+2},74" fill="#1f2a44"/>
+    ${ticks}${arrow}${endLabel}</svg>`;
+}
+
+function svgFractionBar(num,den,shadeColor){
+  shadeColor=shadeColor||"#6a8cff";
+  const W=340,H=90,pad=4,w=(W-2*pad)/den;
+  let parts="";
+  for(let i=0;i<den;i++){
+    const fill=i<num?shadeColor:"#eef1fb";
+    parts+=`<rect x="${pad+i*w}" y="${pad}" width="${w}" height="${H-2*pad}" fill="${fill}" stroke="#1f2a44" stroke-width="2"/>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${parts}</svg>`;
+}
+
+function svgAngle(deg){
+  const W=260,H=170,vx=40,vy=135,L=185;
+  const rad=deg*Math.PI/180;
+  const e1x=vx+L, e1y=vy;
+  const e2x=vx+L*Math.cos(rad), e2y=vy-L*Math.sin(rad);
+  const r=42;
+  const ax=vx+r, ay=vy;
+  const bx=vx+r*Math.cos(rad), by=vy-r*Math.sin(rad);
+  const large=deg>180?1:0;
+  const arc=`<path d="M ${ax} ${ay} A ${r} ${r} 0 ${large} 0 ${bx} ${by}" fill="none" stroke="#e8851a" stroke-width="3"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    <line x1="${vx}" y1="${vy}" x2="${e1x}" y2="${e1y}" stroke="#1f2a44" stroke-width="4" stroke-linecap="round"/>
+    <line x1="${vx}" y1="${vy}" x2="${e2x}" y2="${e2y}" stroke="#1f2a44" stroke-width="4" stroke-linecap="round"/>
+    ${arc}<circle cx="${vx}" cy="${vy}" r="4" fill="#1f2a44"/></svg>`;
+}
+
+function triangleFromSides(a,b,c){
+  const Ax=0,Ay=0,Bx=c,By=0;
+  const Cx=(b*b+c*c-a*a)/(2*c);
+  const Cy=Math.sqrt(Math.max(0.0001,b*b-Cx*Cx));
+  return [[Ax,Ay],[Bx,By],[Cx,Cy]];
+}
+function svgTriangle(a,b,c,opts){
+  opts=opts||{};
+  const pts=triangleFromSides(a,b,c);
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const W=280,H=210,pad=34;
+  const sx=(W-2*pad)/Math.max(0.1,(maxX-minX)), sy=(H-2*pad)/Math.max(0.1,(maxY-minY));
+  const s=Math.min(sx,sy);
+  const tx=x=>pad+(x-minX)*s;
+  const ty=y=>H-pad-(y-minY)*s;
+  const P=pts.map(p=>[tx(p[0]),ty(p[1])]);
+  const poly=`<polygon points="${P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="#dbe3ff" stroke="#3f5bf0" stroke-width="4" stroke-linejoin="round"/>`;
+  let labels="";
+  if(opts.labels){
+    const lab=(p,q,text)=>{const mx=(p[0]+q[0])/2, my=(p[1]+q[1])/2;
+      return `<text x="${mx}" y="${my}" text-anchor="middle" dominant-baseline="middle" font-size="18" font-weight="800" fill="#1f2a44" dir="ltr"><tspan dx="0" dy="-4">${text}</tspan></text>`;};
+    labels=lab(P[0],P[1],c)+lab(P[1],P[2],a)+lab(P[2],P[0],b);
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${poly}${labels}</svg>`;
+}
+
+function svgLines(relation){
+  const W=260,H=180;
+  let a,b;
+  if(relation==='parallel'){a="M30 60 L230 60"; b="M30 120 L230 120";}
+  else if(relation==='perp'){a="M130 20 L130 160"; b="M30 90 L230 90";}
+  else {a="M40 150 L220 40"; b="M40 60 L220 150";}
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    <path d="${a}" stroke="#3f5bf0" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="${b}" stroke="#e8851a" stroke-width="5" stroke-linecap="round" fill="none"/></svg>`;
+}
+function svgQuad(kind){
+  const W=260,H=180;
+  let r = kind==='square' ? {x:65,y:30,w:120,h:120} : {x:35,y:45,w:190,h:90};
+  const t=`<text x="${r.x+r.w/2}" y="${r.y-10}" text-anchor="middle" font-size="14" fill="#6b7596" dir="ltr">${r.w}×${r.h}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#dbe3ff" stroke="#3f5bf0" stroke-width="4"/>${t}</svg>`;
+}
+
+/* ========================= Question generators (level-aware) ========================= */
+
+/* ---- Topic 1: numbers up to a million ---- */
+const PLACE_NAMES=["יחידות","עשרות","מאות","אלפים","עשרות אלפים","מאות אלפים"];
+function genPlaceValue(L){
+  const min=lv(L,100,10000,100000), max=lv(L,9999,99999,999999);
+  let s, pos;
+  // choose a number + a position whose digit is non-zero AND unique in the number
+  for(let tries=0; tries<80; tries++){
+    s=String(rint(min,max)).split("");
+    const cands=[];
+    for(let i=0;i<s.length;i++){
+      if(s[i]==="0") continue;
+      if(s.filter(d=>d===s[i]).length===1) cands.push(i);
+    }
+    if(cands.length){ pos=pick(cands); break; }
+  }
+  if(pos===undefined){ pos=0; while(s[pos]==="0") pos++; }
+  const len=s.length;
+  const digit=Number(s[pos]);
+  const power=len-1-pos;
+  const place=Math.pow(10,power);
+  const value=digit*place;
+  const n=Number(s.join(""));
+  const name=PLACE_NAMES[power];
+  if(Math.random()<0.5){
+    // Form A: which place is the digit in? (answers are place-value names)
+    let opts=PLACE_NAMES.slice(0,len);
+    if(opts.length>4){ opts=[name,...shuffle(opts.filter(x=>x!==name)).slice(0,3)]; }
+    return {
+      prompt:`במספר <b class="ltr">${fmt(n)}</b> — באיזה מקום נמצאת הספרה ${digit}?`,
+      type:"mc",
+      choices:shuffle(opts).map(x=>({html:x,correct:x===name})),
+      note:`${digit} ${name} = ${fmt(value)}.`
+    };
+  }
+  // Form B: what is the value of the digit?
+  return {
+    prompt:`במספר <b class="ltr">${fmt(n)}</b> — מה <b>הערך</b> של הספרה ${digit}?`,
+    type:"mc",
+    choices:mcFromNumbers(value,[digit, digit*10, place, value*10, Math.round(value/10)]),
+    note:`${digit} ${name} = ${fmt(value)}.`
+  };
+}
+function genCompare(L){
+  const min=lv(L,10,1000,100000), max=lv(L,99,99999,999999);
+  const a=rint(min,max);
+  const b=Math.random()<0.18 ? a : rint(min,max);
+  const sign=a>b?">":a<b?"<":"=";
+  return {
+    prompt:`איזה סימן מתאים?<br><span class="expr ltr">${fmt(a)} &nbsp; ⬜ &nbsp; ${fmt(b)}</span>`,
+    type:"mc",
+    choices:shuffle(["<",">","="]).map(c=>({html:`<span class="expr">${c}</span>`,correct:c===sign}))
+  };
+}
+function genSequence(L){
+  const step=pick(lv(L,[1,2,5,10,20],[10,25,50,100],[100,250,1000,10000]));
+  const dir = L==='easy'?1:(L==='hard'?pick([1,-1]):pick([1,1,-1]));
+  const len=4;
+  const start = dir>0 ? rint(2,60)*step : rint(len+3,60)*step;
+  const terms=[]; for(let i=0;i<len;i++) terms.push(start+dir*step*i);
+  const answer=start+dir*step*len;
+  const shown=terms.map(t=>fmt(t)).join(" ، ")+" ، ___";
+  return {
+    prompt:`המשיכי את הסדרה:<br><span class="expr ltr">${shown}</span>`,
+    type:"input",
+    answer:answer,
+    note:`הקפיצה היא ${dir<0?"ירידה":"עלייה"} של ${fmt(step)} בכל פעם.`
+  };
+}
+function genExpanded(L){
+  const min=lv(L,100,1000,10000), max=lv(L,999,9999,999999);
+  const n=rint(min,max);
+  const s=String(n);
+  const parts=[];
+  for(let i=0;i<s.length;i++){
+    const d=Number(s[i]); if(d===0) continue;
+    parts.push(d*Math.pow(10,s.length-1-i));
+  }
+  const expr=parts.map(p=>fmt(p)).join(" + ");
+  return {prompt:`איזה מספר שווה ל:<br><span class="expr ltr">${expr}</span>`, type:"input", answer:n};
+}
+function genNumberLine(L){
+  const step=pick(lv(L,[1,5,10],[10,100,1000],[1000,5000,10000]));
+  const start=rint(0,40)*step;
+  const k=rint(1,9);
+  const val=start+k*step;
+  const d=[val, val-step, val+step, val-2*step, val+2*step].filter(x=>x>=0);
+  return {
+    prompt:`איזה מספר מסומן בחץ על ציר המספרים?<br>${svgNumberLine(start,step,k)}`,
+    type:"mc",
+    choices:mcFromNumbers(val,d),
+    note:`כל קפיצה בציר = ${fmt(step)}.`
+  };
+}
+function genAddSub(L){
+  const lo=lv(L,10,100,1000), hi=lv(L,99,9999,499999);
+  if(pick(["+","-"])==="+"){
+    const a=rint(lo,hi), b=rint(lo,hi);
+    return {prompt:`<span class="expr ltr">${fmt(a)} + ${fmt(b)} =</span>`,type:"input",answer:a+b};
+  }else{
+    const a=rint(lo+1,hi), b=rint(1,a-1);
+    return {prompt:`<span class="expr ltr">${fmt(a)} − ${fmt(b)} =</span>`,type:"input",answer:a-b};
+  }
+}
+
+/* ---- Topic 2: multiplication & division ---- */
+function genTimesTable(L){
+  let a,b;
+  if(L==='easy'){ a=pick([2,3,4,5,10]); b=pick([2,3,4,5,10]); }
+  else if(L==='hard'){ a=rint(2,12); b=rint(2,12); }
+  else { a=rint(2,10); b=rint(2,10); }
+  if(Math.random()<lv(L,0.3,0.5,0.6)){
+    return {prompt:`<span class="expr ltr">${a*b} : ${a} =</span>`,type:"input",answer:b};
+  }
+  return {prompt:`<span class="expr ltr">${a} × ${b} =</span>`,type:"input",answer:a*b};
+}
+function genByPowers(L){
+  const p = L==='easy'?10 : (L==='hard'?pick([100,1000]) : pick([10,100]));
+  const n=rint(2,lv(L,9,99,999));
+  if(Math.random()<lv(L,0.3,0.5,0.5)){
+    return {prompt:`<span class="expr ltr">${fmt(n*p)} : ${fmt(p)} =</span>`,type:"input",answer:n};
+  }
+  return {prompt:`<span class="expr ltr">${fmt(n)} × ${fmt(p)} =</span>`,type:"input",answer:n*p};
+}
+function genWholeTensHundreds(L){
+  if(L==='easy'){
+    const t=rint(2,9)*10,u=rint(2,9);
+    return {prompt:`<span class="expr ltr">${t} × ${u} =</span>`,type:"input",answer:t*u};
+  }
+  const r=Math.random();
+  if(L==='med'){
+    if(r<0.45){const t=rint(2,9)*10,u=rint(2,9);return {prompt:`<span class="expr ltr">${t} × ${u} =</span>`,type:"input",answer:t*u};}
+    if(r<0.8){const h=rint(2,9)*100,u=rint(2,9);return {prompt:`<span class="expr ltr">${h} × ${u} =</span>`,type:"input",answer:h*u};}
+    const q=pick([rint(2,9)*10,rint(2,9)*100]),dd=rint(2,9);
+    return {prompt:`<span class="expr ltr">${fmt(q*dd)} : ${dd} =</span>`,type:"input",answer:q};
+  }
+  // hard
+  if(r<0.4){const h=rint(2,9)*100,u=rint(2,9);return {prompt:`<span class="expr ltr">${h} × ${u} =</span>`,type:"input",answer:h*u};}
+  if(r<0.7){const t=rint(2,9)*10,u=rint(2,9)*10;return {prompt:`<span class="expr ltr">${t} × ${u} =</span>`,type:"input",answer:t*u};}
+  const q=rint(2,9)*100,dd=rint(2,9);
+  return {prompt:`<span class="expr ltr">${fmt(q*dd)} : ${dd} =</span>`,type:"input",answer:q};
+}
+
+/* ---- Topic 3: fractions ---- */
+function genFractionOfWhole(L){
+  const den=rint(2,lv(L,4,6,10));
+  const num=rint(1,den-1);
+  const correct=`${num}/${den}`;
+  const distract=new Set([correct]);
+  distract.add(`${den-num}/${den}`);
+  distract.add(`${num}/${num+den}`);
+  distract.add(`${num+1<=den?num+1:num-1}/${den}`);
+  let arr=shuffle([...distract]).slice(0,4);
+  if(!arr.includes(correct)) arr[0]=correct;
+  return {
+    prompt:`איזה חלק מהשלם צבוע?<br>${svgFractionBar(num,den)}`,
+    type:"mc",
+    choices:shuffle(arr).map(x=>{const [p,q]=x.split("/");return {html:fracHTML(p,q),correct:x===correct};})
+  };
+}
+function genCompareFractions(L){
+  const mode = L==='easy'?"sameDen":pick(["sameDen","sameNum"]);
+  let n1,d1,n2,d2;
+  if(mode==="sameDen"){
+    const d=rint(3,lv(L,6,9,12)); d1=d2=d; n1=rint(1,d-1); do{n2=rint(1,d-1);}while(n2===n1);
+  }else{
+    const n=lv(L,1,1,pick([2,3])); n1=n2=n;
+    const dm=lv(L,6,9,12);
+    d1=rint(n+1,dm); do{d2=rint(n+1,dm);}while(d2===d1);
+  }
+  const v1=n1/d1, v2=n2/d2;
+  const sign=v1>v2?">":v1<v2?"<":"=";
+  return {
+    prompt:`איזה סימן מתאים?<br><span class="fracbox">${fracHTML(n1,d1)} <span style="font-size:26px">⬜</span> ${fracHTML(n2,d2)}</span>`,
+    type:"mc",
+    choices:shuffle(["<",">","="]).map(c=>({html:`<span class="expr">${c}</span>`,correct:c===sign})),
+    note: mode==="sameDen" ? "מכנה שווה — ככל שהמונה גדול יותר, השבר גדול יותר." : "מונה שווה — ככל שהמכנה גדול יותר, השבר קטן יותר."
+  };
+}
+function genComposeWhole(L){
+  const den=rint(2,lv(L,5,8,12));
+  if(Math.random()<0.5){
+    return {prompt:`כמה חלקים מסוג ${fracHTML(1,den)} צריך כדי להרכיב שלם אחד?`,type:"input",answer:den,
+            note:`צריך ${den} חלקים של ${fracHTML(1,den)} כדי להשלים שלם.`};
+  }
+  const n=rint(1,den-1);
+  return {prompt:`<span class="fracbox">${fracHTML(n,den)} + ${fracHTML("?",den)} = שלם</span><br>מה המונה החסר?`,
+          type:"input",answer:den-n,
+          note:`${n} + ${den-n} = ${den}, ולכן ${fracHTML(den,den)} = שלם.`};
+}
+function genCompleteToWhole(L){
+  if(Math.random()<0.5){
+    const den=rint(3,lv(L,6,9,12)), num=rint(1,den-1);
+    return {prompt:`כמה חסר ל-${fracHTML(num,den)} כדי להשלים לשלם?<br>הקלידי את המונה (המכנה הוא ${den}):`,
+            type:"input",answer:den-num,
+            note:`${fracHTML(num,den)} + ${fracHTML(den-num,den)} = שלם.`};
+  }
+  const n=rint(2,lv(L,4,5,6));
+  const dm=lv(L,7,9,12);
+  let d1=rint(n+1,dm),d2; do{d2=rint(n+1,dm);}while(d2===d1);
+  const bigger = d1<d2 ? `${n}/${d1}` : `${n}/${d2}`;
+  return {prompt:`איזה שבר גדול יותר?<br><span class="fracbox">${fracHTML(n,d1)} &nbsp;או&nbsp; ${fracHTML(n,d2)}</span>`,
+          type:"mc",
+          choices:shuffle([`${n}/${d1}`,`${n}/${d2}`]).map(x=>{const[p,q]=x.split("/");return{html:fracHTML(p,q),correct:x===bigger};}),
+          note:`מונים שווים — המכנה הקטן יותר נותן שבר גדול יותר.`};
+}
+
+/* ---- Topic 4: geometry ---- */
+function genAngleType(L){
+  const type=pick(["acute","right","obtuse"]);
+  let deg;
+  if(type==="right") deg=90;
+  else if(type==="acute") deg = lv(L,rint(25,60),rint(25,80),rint(72,86));
+  else deg = lv(L,rint(120,150),rint(100,150),rint(96,112));
+  const labels={acute:"זווית חדה",right:"זווית ישרה",obtuse:"זווית קהה"};
+  return {
+    prompt:`איזו זווית מופיעה בציור?<br>${svgAngle(deg)}`,
+    type:"mc",
+    choices:shuffle(["acute","right","obtuse"]).map(t=>({html:labels[t],correct:t===type})),
+    note:`חדה < 90°, ישרה = 90°, קהה > 90°.`
+  };
+}
+function genTriangleBySides(L){
+  const type=pick(["equi","iso","scal"]);
+  const bank={
+    equi:[[6,6,6],[8,8,8],[7,7,7]],
+    iso: lv(L,[[7,7,4],[6,6,9],[8,8,5]],[[7,7,4],[6,6,9],[5,5,8],[8,8,5]],[[8,8,7],[9,9,8],[7,7,6]]),
+    scal: lv(L,[[5,6,8],[4,6,7]],[[5,6,8],[4,6,7],[5,7,9],[6,8,9]],[[7,8,9],[6,7,8],[8,9,10]])
+  };
+  const sides=pick(bank[type]);
+  const labels={equi:"שווה־צלעות",iso:"שווה־שוקיים",scal:"שונה־צלעות"};
+  return {
+    prompt:`איזה משולש זה לפי הצלעות?<br>${svgTriangle(sides[0],sides[1],sides[2],{labels:true})}`,
+    type:"mc",
+    choices:shuffle(["equi","iso","scal"]).map(t=>({html:labels[t],correct:t===type})),
+    note:`שווה־צלעות: כל הצלעות שוות. שווה־שוקיים: שתי צלעות שוות. שונה־צלעות: כל הצלעות שונות.`
+  };
+}
+function genTriangleByAngles(L){
+  const type=pick(["acute","right","obtuse"]);
+  const bank={
+    right: lv(L,[[6,8,10]],[[6,8,10],[9,12,15]],[[5,12,13],[8,15,17]]),
+    acute: lv(L,[[6,6,6],[8,8,8]],[[7,7,8],[6,6,7]],[[8,8,9],[9,9,10]]),
+    obtuse:lv(L,[[4,5,8],[5,5,8]],[[5,6,9],[6,6,11]],[[7,7,10],[6,6,9]])
+  };
+  const sides=pick(bank[type]);
+  const labels={acute:"חד־זווית",right:"ישר־זווית",obtuse:"קהה־זווית"};
+  return {
+    prompt:`איזה משולש זה לפי הזוויות?<br>${svgTriangle(sides[0],sides[1],sides[2],{})}`,
+    type:"mc",
+    choices:shuffle(["acute","right","obtuse"]).map(t=>({html:labels[t],correct:t===type})),
+    note:`חד־זווית: כל הזוויות חדות. ישר־זווית: יש זווית של 90°. קהה־זווית: יש זווית גדולה מ-90°.`
+  };
+}
+function genLinesRelation(L){
+  const rel=pick(["parallel","perp","cross"]);
+  const labels={parallel:"מקבילות",perp:"מאונכות",cross:"נחתכות (לא מאונכות)"};
+  return {
+    prompt:`מה היחס בין שני הקווים?<br>${svgLines(rel)}`,
+    type:"mc",
+    choices:shuffle(["parallel","perp","cross"]).map(t=>({html:labels[t],correct:t===rel})),
+    note:`מקבילות: לעולם לא נפגשות. מאונכות: נפגשות בזווית ישרה (90°).`
+  };
+}
+function genQuadFacts(L){
+  const bank=[
+    {q:`כמה אלכסונים יש בכל מרובע?`,a:2,note:"בכל מרובע יש בדיוק 2 אלכסונים."},
+    {q:`כמה צלעות שוות באורכן יש בריבוע?`,a:4,note:"בריבוע כל 4 הצלעות שוות."},
+    {q:`כמה זוגות של צלעות מקבילות יש במלבן?`,a:2,note:"במלבן 2 זוגות צלעות מקבילות."},
+    {q:`כמה זוויות ישרות (90°) יש במלבן?`,a:4,note:"בכל מלבן (וגם בריבוע) 4 זוויות ישרות."},
+    {q:`כמה צלעות יש למרובע?`,a:4,note:"מרובע = צורה עם 4 צלעות."}
+  ];
+  const item=pick(bank);
+  return {prompt:item.q,type:"input",answer:item.a,note:item.note};
+}
+function genQuadIdentify(L){
+  const kind=pick(["square","rect"]);
+  const labels={square:"ריבוע",rect:"מלבן (לא ריבוע)"};
+  return {
+    prompt:`איזו צורה זו?<br>${svgQuad(kind)}`,
+    type:"mc",
+    choices:shuffle(["square","rect"]).map(t=>({html:labels[t],correct:t===kind})),
+    note:`בריבוע כל הצלעות שוות; במלבן הצלעות הנגדיות שוות אך לא כולן.`
+  };
+}
+function genQuadProps(L){
+  const bank=[
+    {q:`בריבוע, כל הצלעות…`,opts:[["שוות באורכן",true],["שונות באורכן",false],["רק שתיים שוות",false]]},
+    {q:`צלעות <b>מאונכות</b> הן צלעות ש…`,opts:[["נפגשות בזווית ישרה (90°)",true],["אף פעם לא נפגשות",false],["שוות באורכן",false]]},
+    {q:`צלעות <b>מקבילות</b> הן צלעות ש…`,opts:[["לעולם לא נפגשות",true],["נפגשות בזווית ישרה",false],["תמיד שוות באורכן",false]]},
+    {q:`הזוויות במלבן הן…`,opts:[["ארבע זוויות ישרות",true],["שתי זוויות חדות ושתיים קהות",false],["כולן חדות",false]]}
+  ];
+  const item=pick(bank);
+  return {prompt:item.q,type:"mc",choices:shuffle(item.opts).map(o=>({html:o[0],correct:o[1]}))};
+}
+
+/* ========================= Topics config ========================= */
+const TOPICS={
+  numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f6bff",desc:"ערך הספרה, השוואה, סדרות, ציר, חיבור וחיסור",
+    subs:[
+      {id:"place",name:"ערך הספרה",gen:genPlaceValue},
+      {id:"compare",name:"השוואה",gen:genCompare},
+      {id:"seq",name:"סדרות",gen:genSequence},
+      {id:"expand",name:"ייצוג מורחב",gen:genExpanded},
+      {id:"line",name:"ציר מספרים",gen:genNumberLine},
+      {id:"addsub",name:"חיבור וחיסור",gen:genAddSub}
+    ]},
+  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#1aa85a",desc:"לוח הכפל, ×/÷ ב-10/100/1000, עשרות ומאות",
+    subs:[
+      {id:"tt",name:"לוח הכפל",gen:genTimesTable},
+      {id:"pow",name:"×/÷ 10, 100, 1000",gen:genByPowers},
+      {id:"whole",name:"עשרות ומאות שלמות",gen:genWholeTensHundreds}
+    ]},
+  fractions:{title:"שברים",emoji:"🍕",color:"#e8851a",desc:"שבר כחלק משלם, השוואה, הרכבת והשלמת השלם",
+    subs:[
+      {id:"part",name:"שבר כחלק משלם",gen:genFractionOfWhole},
+      {id:"cmp",name:"השוואת שברים",gen:genCompareFractions},
+      {id:"compose",name:"הרכבת השלם",gen:genComposeWhole},
+      {id:"complete",name:"השלמה לשלם",gen:genCompleteToWhole}
+    ]},
+  geometry:{title:"גאומטריה",emoji:"📐",color:"#8a63ff",desc:"זוויות, משולשים, מלבן/ריבוע, מקבילות ואלכסונים",
+    subs:[
+      {id:"angle",name:"סוגי זוויות",gen:genAngleType},
+      {id:"tri-sides",name:"משולשים לפי צלעות",gen:genTriangleBySides},
+      {id:"tri-angles",name:"משולשים לפי זוויות",gen:genTriangleByAngles},
+      {id:"lines",name:"מקבילות / מאונכות",gen:genLinesRelation},
+      {id:"quad-id",name:"מלבן וריבוע",gen:genQuadIdentify},
+      {id:"quad-props",name:"תכונות ואלכסונים",gen:genQuadProps},
+      {id:"quad-facts",name:"שאלות מספריות",gen:genQuadFacts}
+    ]}
+};
+
+const LEVELS=[["easy","קל 😊"],["med","בינוני 💪"],["hard","קשה 🔥"]];
+
+/* ========================= App state & UI ========================= */
+let state={topic:null, poolId:"__all__", level:"med", name:"", score:{c:0,t:0,streak:0}, current:null, answered:false};
+
+const $=id=>document.getElementById(id);
+
+/* ----- optional user name ----- */
+function getName(){ return state.name || ""; }
+function setName(v){
+  state.name=(v||"").trim();
+  try{ if(state.name) localStorage.setItem("gaya-math-name",state.name); else localStorage.removeItem("gaya-math-name"); }catch(e){}
+}
+function renderHero(){
+  const name=getName();
+  $("heroGreet").textContent = name ? `היי ${name}! 👋` : "היי! 👋";
+  const row=$("nameRow");
+  if(name){
+    row.innerHTML=`<button class="namechg" id="nameChg">שם אחר</button>`;
+    $("nameChg").onclick=()=>{ setName(""); renderHero(); setTimeout(()=>{const i=$("nameInp"); if(i) i.focus();},30); };
+  }else{
+    row.innerHTML=`<input class="nameinp" id="nameInp" type="text" maxlength="20" autocomplete="off" placeholder="איך קוראים לך? (לא חובה)">
+      <button class="btn namebtn" id="nameSave">יאללה! 🚀</button>`;
+    const inp=$("nameInp"), b=$("nameSave");
+    b.onclick=()=>{ setName(inp.value.trim()); renderHero(); };
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); b.click();}});
+  }
+}
+
+function buildHome(){
+  renderHero();
+  const grid=$("topicGrid"); grid.innerHTML="";
+  Object.keys(TOPICS).forEach(key=>{
+    const t=TOPICS[key];
+    const card=document.createElement("div");
+    card.className="topic-card";
+    card.style.borderTopColor=t.color;
+    card.innerHTML=`<div class="emoji">${t.emoji}</div><h3 style="color:${t.color}">${t.title}</h3><p>${t.desc}</p>`;
+    card.onclick=()=>openTopic(key);
+    grid.appendChild(card);
+  });
+}
+
+function buildLevelSel(){
+  const el=$("levelsel");
+  el.innerHTML='<span class="levellabel">רמה:</span>';
+  LEVELS.forEach(([id,name])=>{
+    const b=document.createElement("button");
+    b.className="lvbtn"+(id===state.level?" active":"");
+    b.textContent=name;
+    b.onclick=()=>{
+      state.level=id;
+      try{localStorage.setItem("gaya-math-level",id);}catch(e){}
+      document.querySelectorAll("#levelsel .lvbtn").forEach(x=>x.classList.remove("active"));
+      b.classList.add("active");
+      state.score={c:0,t:0,streak:0}; updateScore(); nextQuestion();
+    };
+    el.appendChild(b);
+  });
+}
+
+function openTopic(key){
+  state.topic=key;
+  state.score={c:0,t:0,streak:0};
+  const t=TOPICS[key];
+  $("exTitle").textContent=t.emoji+" "+t.title;
+  buildLevelSel();
+  const chips=$("subchips"); chips.innerHTML="";
+  const mixed=document.createElement("div");
+  mixed.className="chip active"; mixed.textContent="הכול מעורב";
+  mixed.onclick=()=>setPool("__all__",mixed);
+  chips.appendChild(mixed);
+  t.subs.forEach(s=>{
+    const c=document.createElement("div"); c.className="chip"; c.textContent=s.name;
+    c.onclick=()=>setPool(s.id,c); chips.appendChild(c);
+  });
+  state.poolId="__all__";
+  $("home").classList.add("hidden");
+  $("exercise").classList.remove("hidden");
+  updateScore();
+  nextQuestion();
+}
+function setPool(id,chipEl){
+  document.querySelectorAll("#subchips .chip").forEach(c=>c.classList.remove("active"));
+  chipEl.classList.add("active");
+  state.poolId=id;
+  state.score={c:0,t:0,streak:0}; updateScore();
+  nextQuestion();
+}
+function currentGens(){
+  const t=TOPICS[state.topic];
+  if(state.poolId==="__all__") return t.subs.map(s=>s.gen);
+  return [t.subs.find(s=>s.id===state.poolId).gen];
+}
+function goHome(){ $("exercise").classList.add("hidden"); $("home").classList.remove("hidden"); }
+
+function updateScore(){
+  $("scoreCorrect").textContent=state.score.c;
+  $("scoreTotal").textContent=state.score.t;
+  $("scoreStreak").textContent=state.score.streak;
+}
+
+function nextQuestion(){
+  state.answered=false;
+  $("feedback").textContent=""; $("feedback").className="feedback";
+  $("nextrow").innerHTML=""; $("confetti").textContent="";
+  const gen=pick(currentGens());
+  const q=gen(state.level);
+  state.current=q;
+  $("qprompt").innerHTML=q.prompt;
+  const body=$("qbody");
+  if(q.type==="mc"){
+    body.innerHTML=`<div class="choices"></div>`;
+    const box=body.querySelector(".choices");
+    q.choices.forEach(ch=>{
+      const b=document.createElement("button");
+      b.className="choice"; b.innerHTML=ch.html;
+      b.onclick=()=>answerMC(b,ch,box);
+      box.appendChild(b);
+    });
+  }else{
+    body.innerHTML=`<div class="inrow">
+        <input class="ans-input" id="ansInput" type="text" inputmode="numeric" autocomplete="off" placeholder="?">
+        <button class="btn btn-primary" id="checkBtn">בדיקה ✓</button></div>`;
+    const inp=$("ansInput"), btn=$("checkBtn");
+    btn.onclick=()=>answerInput(inp);
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); if(!state.answered) answerInput(inp); else nextQuestion();}});
+    setTimeout(()=>inp.focus(),30);
+  }
+}
+
+function answerMC(btn,ch,box){
+  if(state.answered) return;
+  state.answered=true;
+  const buttons=[...box.querySelectorAll(".choice")];
+  buttons.forEach((b,i)=>{b.disabled=true; if(state.current.choices[i].correct) b.classList.add("correct");});
+  if(ch.correct){ btn.classList.add("correct"); finish(true); }
+  else{ btn.classList.add("wrong"); finish(false); }
+}
+
+function answerInput(inp){
+  if(state.answered) return;
+  const raw=(inp.value||"").replace(/[,\s]/g,"");
+  if(raw==="") { inp.focus(); return; }
+  state.answered=true;
+  inp.disabled=true; $("checkBtn").disabled=true;
+  const ok=Number(raw)===Number(state.current.answer);
+  finish(ok, fmt(Number(state.current.answer)));
+}
+
+const PRAISE=["כל הכבוד! 🎉","מעולה! ⭐","יש! 💪","נכון מאוד! 😃","ניצחון! 🏆","בול! 🎯"];
+const ENCOURAGE=["כמעט! נסי בשאלה הבאה 💛","לא נורא, ממשיכים! 🌈","טעות קטנה — את תצליחי בבאה! ✨"];
+
+function finish(ok, correctText){
+  state.score.t++;
+  const fb=$("feedback");
+  if(ok){
+    state.score.c++; state.score.streak++;
+    const nm=getName();
+    fb.className="feedback good";
+    fb.textContent = (nm && Math.random()<0.45) ? `${nm}, ${pick(PRAISE)}` : pick(PRAISE);
+    if(state.score.streak>0 && state.score.streak%5===0){ $("confetti").textContent="🎊🎉🎊"; }
+  }else{
+    state.score.streak=0;
+    fb.className="feedback bad";
+    fb.innerHTML=pick(ENCOURAGE)+(correctText!==undefined?`<div class="note">התשובה הנכונה: <b class="ltr">${correctText}</b></div>`:"");
+  }
+  if(state.current.note){
+    const n=document.createElement("div"); n.className="note"; n.innerHTML="💡 "+state.current.note;
+    fb.appendChild(n);
+  }
+  updateScore();
+  saveStats(ok);
+  const row=$("nextrow");
+  row.innerHTML=`<button class="btn btn-primary" id="nextBtn">שאלה הבאה ◀</button>`;
+  const nb=$("nextBtn"); nb.onclick=nextQuestion; setTimeout(()=>nb.focus(),30);
+}
+
+function saveStats(ok){
+  try{
+    const k="gaya-math-stats";
+    const s=JSON.parse(localStorage.getItem(k)||'{"c":0,"t":0}');
+    s.t++; if(ok) s.c++;
+    localStorage.setItem(k,JSON.stringify(s));
+  }catch(e){}
+}
+
+/* ========================= Self-tests (console) ========================= */
+function runSelfTests(){
+  let errors=0;
+  const allGens=[];
+  Object.values(TOPICS).forEach(t=>t.subs.forEach(s=>allGens.push([s.name,s.gen])));
+  ["easy","med","hard"].forEach(L=>{
+    allGens.forEach(([name,gen])=>{
+      for(let i=0;i<40;i++){
+        let q; try{q=gen(L);}catch(e){console.error("gen threw:",name,L,e);errors++;break;}
+        if(!q||!q.prompt){console.error("no prompt:",name,L);errors++;break;}
+        if(q.type==="mc"){
+          const n=q.choices.filter(c=>c.correct).length;
+          if(n!==1){console.error("MC needs exactly 1 correct, got",n,"in",name,L,q);errors++;break;}
+          if(q.choices.length<2){console.error("MC <2 choices:",name,L);errors++;break;}
+        }else if(q.type==="input"){
+          if(!Number.isFinite(Number(q.answer))){console.error("input answer not finite:",name,L,q.answer);errors++;break;}
+          if(q.answer<0){console.error("negative answer:",name,L,q.answer);errors++;break;}
+        }else{console.error("unknown type:",name,L,q.type);errors++;break;}
+      }
+    });
+  });
+  if(errors===0) console.log("%c✓ self-tests passed ("+allGens.length+" generators × 3 levels)","color:#1aa85a;font-weight:bold");
+  else console.error("✗ self-tests: "+errors+" check(s) failed");
+}
+
+/* ========================= Boot ========================= */
+document.addEventListener("DOMContentLoaded",()=>{
+  try{ state.level=localStorage.getItem("gaya-math-level")||"med"; }catch(e){}
+  try{ state.name=(localStorage.getItem("gaya-math-name")||"").trim(); }catch(e){}
+  buildHome();
+  runSelfTests();
+});
+</script>
+</body>
+</html>
