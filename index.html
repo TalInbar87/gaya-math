@@ -6,78 +6,80 @@
 <title>תרגול מתמטיקה — כיתה ד׳</title>
 <style>
   :root{
-    --bg:#f3f6ff; --card:#ffffff; --ink:#1f2a44; --muted:#6b7596;
-    --good:#1aa85a; --good-bg:#e6f8ee; --bad:#e23b4e; --bad-bg:#fdeaec;
-    --shadow:0 10px 30px rgba(31,42,68,.10); --radius:22px;
+    --bg:#f4f6fa; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e4e8f0;
+    --accent:#4f46e5; --accent-weak:#eef0fe;
+    --good:#16a34a; --good-bg:#edfcf2; --bad:#dc2626; --bad-bg:#fef2f3;
+    --shadow:0 1px 2px rgba(15,23,42,.05), 0 10px 26px rgba(15,23,42,.07); --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
   body{
-    font-family:"Arial Hebrew","Heebo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    font-family:"Assistant","Rubik","Arial Hebrew",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
     background:var(--bg); color:var(--ink); min-height:100vh;
-    padding:16px; line-height:1.5;
+    padding:18px; line-height:1.55;
   }
   .ltr{direction:ltr; display:inline-block; unicode-bidi:isolate;}
   .wrap{max-width:720px; margin:0 auto;}
   .hidden{display:none !important;}
 
   /* ===== Header ===== */
-  .topbar{display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap;}
-  .topbar h1{font-size:22px; margin:0; flex:1;}
+  .topbar{display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;}
+  .topbar h1{font-size:20px; margin:0; flex:1; font-weight:800; letter-spacing:-.2px;}
   .btn{
     border:none; cursor:pointer; font-family:inherit; font-weight:700;
-    border-radius:16px; padding:12px 18px; font-size:17px; transition:transform .08s, box-shadow .15s, background .15s;
+    border-radius:12px; padding:11px 18px; font-size:16px; transition:transform .08s, box-shadow .15s, background .15s;
   }
-  .btn:active{transform:scale(.96);}
-  .btn-ghost{background:#e9edfb; color:var(--ink);}
-  .btn-ghost:hover{background:#dde3f8;}
-  .btn-primary{background:#4f6bff; color:#fff; box-shadow:0 6px 16px rgba(79,107,255,.35);}
-  .btn-primary:hover{background:#3f5bf0;}
+  .btn:active{transform:scale(.97);}
+  .btn-ghost{background:#eaeef5; color:var(--ink);}
+  .btn-ghost:hover{background:#dfe4ee;}
+  .btn-primary{background:var(--accent); color:#fff; box-shadow:0 6px 16px rgba(79,70,229,.28);}
+  .btn-primary:hover{background:#4338ca;}
 
   /* ===== Home ===== */
-  .hero{background:linear-gradient(135deg,#6a8cff,#8a63ff); color:#fff; border-radius:var(--radius);
-        padding:22px; box-shadow:var(--shadow); margin-bottom:18px;}
-  .hero h2{margin:0 0 6px; font-size:26px;}
-  .hero p{margin:0; opacity:.95;}
-  .namerow{margin-top:14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
-  .nameinp{font-family:inherit; font-size:16px; font-weight:700; padding:10px 14px; border:none; border-radius:14px;
+  .hero{background:linear-gradient(135deg,#4338ca 0%,#6d28d9 100%); color:#fff; border-radius:var(--radius);
+        padding:28px 24px; box-shadow:0 12px 30px rgba(67,56,202,.22); margin-bottom:20px;}
+  .hero h2{margin:0 0 6px; font-size:23px; font-weight:800; letter-spacing:-.3px;}
+  .hero p{margin:0; opacity:.9; font-size:15px;}
+  .namerow{margin-top:18px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .nameinp{font-family:inherit; font-size:15px; font-weight:600; padding:10px 14px; border:none; border-radius:12px;
            width:min(260px,70%); color:var(--ink);}
-  .nameinp:focus{outline:3px solid rgba(255,255,255,.6);}
-  .namebtn{background:#fff; color:#4f6bff;}
-  .namebtn:hover{background:#eef1ff;}
-  .namechg{background:rgba(255,255,255,.22); color:#fff; border:none; cursor:pointer; font-family:inherit;
-           font-weight:700; font-size:14px; padding:7px 14px; border-radius:999px;}
-  .namechg:hover{background:rgba(255,255,255,.32);}
+  .nameinp:focus{outline:3px solid rgba(255,255,255,.55);}
+  .namebtn{background:#fff; color:var(--accent); padding:10px 16px;}
+  .namebtn:hover{background:#eef0fe;}
+  .namechg{background:rgba(255,255,255,.18); color:#fff; border:none; cursor:pointer; font-family:inherit;
+           font-weight:600; font-size:13px; padding:7px 14px; border-radius:999px;}
+  .namechg:hover{background:rgba(255,255,255,.3);}
   .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
   @media(max-width:520px){.grid{grid-template-columns:1fr;}}
   .topic-card{
     background:var(--card); border-radius:var(--radius); padding:20px; cursor:pointer;
-    box-shadow:var(--shadow); border:3px solid transparent; transition:transform .1s, border-color .15s;
+    box-shadow:var(--shadow); border:1px solid var(--line); transition:transform .12s, box-shadow .15s;
     text-align:right;
   }
-  .topic-card:hover{transform:translateY(-3px);}
-  .topic-card .emoji{font-size:40px; line-height:1;}
-  .topic-card h3{margin:10px 0 4px; font-size:21px;}
-  .topic-card p{margin:0; color:var(--muted); font-size:14px;}
+  .topic-card:hover{transform:translateY(-2px); box-shadow:0 2px 4px rgba(15,23,42,.05),0 18px 36px rgba(15,23,42,.1);}
+  .topic-card .emoji{display:inline-flex; align-items:center; justify-content:center; width:46px; height:46px;
+    border-radius:13px; font-size:24px; line-height:1; background:#f1f5f9;}
+  .topic-card h3{margin:13px 0 4px; font-size:18px; font-weight:800; letter-spacing:-.2px;}
+  .topic-card p{margin:0; color:var(--muted); font-size:13px; line-height:1.4;}
 
   /* ===== Exercise ===== */
-  .scorebar{display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap;}
-  .pill{background:#fff; border-radius:999px; padding:8px 14px; font-weight:800; box-shadow:var(--shadow); font-size:15px;}
-  .pill.streak{color:#e8851a;}
+  .scorebar{display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap;}
+  .pill{background:#fff; border:1px solid var(--line); border-radius:999px; padding:7px 14px; font-weight:800; box-shadow:var(--shadow); font-size:14px;}
+  .pill.streak{color:#d97706;}
 
   .levelsel{display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
-  .levellabel{font-weight:800; color:var(--muted); font-size:15px;}
-  .lvbtn{border:2px solid #e2e7fb; background:#fff; border-radius:999px; padding:8px 16px; font-weight:800; font-size:15px; cursor:pointer; color:var(--ink);}
-  .lvbtn.active{background:#1f2a44; color:#fff; border-color:#1f2a44;}
+  .levellabel{font-weight:700; color:var(--muted); font-size:14px;}
+  .lvbtn{border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:8px 16px; font-weight:700; font-size:14px; cursor:pointer; color:var(--ink);}
+  .lvbtn.active{background:var(--ink); color:#fff; border-color:var(--ink);}
 
-  .subchips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
-  .chip{background:#fff; border:2px solid #e2e7fb; border-radius:999px; padding:7px 13px; cursor:pointer; font-size:14px; font-weight:700; color:var(--muted);}
-  .chip.active{background:#4f6bff; border-color:#4f6bff; color:#fff;}
+  .subchips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;}
+  .chip{background:#fff; border:1.5px solid var(--line); border-radius:999px; padding:7px 14px; cursor:pointer; font-size:13.5px; font-weight:600; color:var(--muted);}
+  .chip.active{background:var(--accent); border-color:var(--accent); color:#fff;}
 
-  .qcard{background:var(--card); border-radius:var(--radius); padding:24px; box-shadow:var(--shadow);}
-  .qprompt{font-size:22px; font-weight:800; margin-bottom:20px; text-align:center;}
-  .qprompt b{color:#3f5bf0;}
-  .expr{font-size:30px; font-weight:800;}
+  .qcard{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px 24px; box-shadow:var(--shadow);}
+  .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
+  .qprompt b{color:var(--accent);}
+  .expr{font-size:29px; font-weight:800;}
   svg{max-width:100%; height:auto; display:block; margin:12px auto;}
   #qbody svg, .qprompt svg{max-height:230px;}
   .fracbox svg{max-height:110px; margin:8px auto;}
@@ -85,11 +87,11 @@
   .choices{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
   @media(max-width:440px){.choices{grid-template-columns:1fr;}}
   .choice{
-    background:#f5f7ff; border:3px solid #e2e7fb; border-radius:16px; padding:16px; font-size:22px; font-weight:800;
-    cursor:pointer; text-align:center; transition:transform .08s, border-color .12s, background .12s; min-height:60px;
-    display:flex; align-items:center; justify-content:center;
+    background:#f8fafc; border:1.5px solid var(--line); border-radius:14px; padding:16px; font-size:21px; font-weight:800;
+    cursor:pointer; text-align:center; transition:transform .08s, border-color .12s, background .12s; min-height:58px;
+    display:flex; align-items:center; justify-content:center; color:var(--ink);
   }
-  .choice:hover{border-color:#b9c4f5;}
+  .choice:hover{border-color:#c3c9f6; background:#fff;}
   .choice:active{transform:scale(.97);}
   .choice.correct{background:var(--good-bg); border-color:var(--good); color:var(--good);}
   .choice.wrong{background:var(--bad-bg); border-color:var(--bad); color:var(--bad);}
@@ -97,15 +99,15 @@
 
   .inrow{display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap;}
   .ans-input{
-    font-family:inherit; font-size:30px; font-weight:800; text-align:center; width:200px; padding:12px;
-    border:3px solid #e2e7fb; border-radius:16px; direction:ltr;
+    font-family:inherit; font-size:29px; font-weight:800; text-align:center; width:200px; padding:12px;
+    border:1.5px solid var(--line); border-radius:14px; direction:ltr; color:var(--ink);
   }
-  .ans-input:focus{outline:none; border-color:#4f6bff;}
+  .ans-input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-weak);}
 
-  .feedback{margin-top:18px; text-align:center; font-size:20px; font-weight:800; min-height:28px;}
+  .feedback{margin-top:18px; text-align:center; font-size:19px; font-weight:800; min-height:28px;}
   .feedback.good{color:var(--good);}
   .feedback.bad{color:var(--bad);}
-  .note{font-size:16px; font-weight:600; color:var(--muted); margin-top:6px;}
+  .note{font-size:15px; font-weight:600; color:var(--muted); margin-top:6px;}
   .nextrow{margin-top:18px; text-align:center;}
 
   .fracbox{display:flex; gap:16px; justify-content:center; align-items:center; flex-wrap:wrap;}
@@ -113,7 +115,7 @@
   .frac .num{border-bottom:3px solid currentColor; padding:0 6px 2px;}
   .frac .den{padding:2px 6px 0;}
 
-  .confetti{font-size:46px; text-align:center; height:0; overflow:visible;}
+  .confetti{font-size:42px; text-align:center; height:0; overflow:visible;}
 </style>
 </head>
 <body>
@@ -562,7 +564,7 @@ function genQuadProps(L){
 
 /* ========================= Topics config ========================= */
 const TOPICS={
-  numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f6bff",desc:"ערך הספרה, השוואה, סדרות, ציר, חיבור וחיסור",
+  numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f46e5",desc:"ערך הספרה, השוואה, סדרות, ציר, חיבור וחיסור",
     subs:[
       {id:"place",name:"ערך הספרה",gen:genPlaceValue},
       {id:"compare",name:"השוואה",gen:genCompare},
@@ -571,20 +573,20 @@ const TOPICS={
       {id:"line",name:"ציר מספרים",gen:genNumberLine},
       {id:"addsub",name:"חיבור וחיסור",gen:genAddSub}
     ]},
-  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#1aa85a",desc:"לוח הכפל, ×/÷ ב-10/100/1000, עשרות ומאות",
+  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"לוח הכפל, ×/÷ ב-10/100/1000, עשרות ומאות",
     subs:[
       {id:"tt",name:"לוח הכפל",gen:genTimesTable},
       {id:"pow",name:"×/÷ 10, 100, 1000",gen:genByPowers},
       {id:"whole",name:"עשרות ומאות שלמות",gen:genWholeTensHundreds}
     ]},
-  fractions:{title:"שברים",emoji:"🍕",color:"#e8851a",desc:"שבר כחלק משלם, השוואה, הרכבת והשלמת השלם",
+  fractions:{title:"שברים",emoji:"🍕",color:"#d97706",desc:"שבר כחלק משלם, השוואה, הרכבת והשלמת השלם",
     subs:[
       {id:"part",name:"שבר כחלק משלם",gen:genFractionOfWhole},
       {id:"cmp",name:"השוואת שברים",gen:genCompareFractions},
       {id:"compose",name:"הרכבת השלם",gen:genComposeWhole},
       {id:"complete",name:"השלמה לשלם",gen:genCompleteToWhole}
     ]},
-  geometry:{title:"גאומטריה",emoji:"📐",color:"#8a63ff",desc:"זוויות, משולשים, מלבן/ריבוע, מקבילות ואלכסונים",
+  geometry:{title:"גאומטריה",emoji:"📐",color:"#7c3aed",desc:"זוויות, משולשים, מלבן/ריבוע, מקבילות ואלכסונים",
     subs:[
       {id:"angle",name:"סוגי זוויות",gen:genAngleType},
       {id:"tri-sides",name:"משולשים לפי צלעות",gen:genTriangleBySides},
@@ -632,8 +634,7 @@ function buildHome(){
     const t=TOPICS[key];
     const card=document.createElement("div");
     card.className="topic-card";
-    card.style.borderTopColor=t.color;
-    card.innerHTML=`<div class="emoji">${t.emoji}</div><h3 style="color:${t.color}">${t.title}</h3><p>${t.desc}</p>`;
+    card.innerHTML=`<div class="emoji" style="background:${t.color}1a">${t.emoji}</div><h3 style="color:${t.color}">${t.title}</h3><p>${t.desc}</p>`;
     card.onclick=()=>openTopic(key);
     grid.appendChild(card);
   });
