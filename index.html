@@ -317,7 +317,7 @@ function genCompare(L){
   return {
     prompt:`איזה סימן מתאים?<br><span class="expr ltr">${fmt(a)} &nbsp; ⬜ &nbsp; ${fmt(b)}</span>`,
     type:"mc",
-    choices:shuffle(["<",">","="]).map(c=>({html:`<span class="expr">${c}</span>`,correct:c===sign}))
+    choices:shuffle(["<",">","="]).map(c=>({html:`<span class="ltr expr">${c}</span>`,correct:c===sign}))
   };
 }
 function genSequence(L){
@@ -329,7 +329,7 @@ function genSequence(L){
   const answer=start+dir*step*len;
   const shown=terms.map(t=>fmt(t)).join(" ، ")+" ، ___";
   return {
-    prompt:`המשיכי את הסדרה:<br><span class="expr ltr">${shown}</span>`,
+    prompt:`השלימו את הסדרה:<br><span class="expr ltr">${shown}</span>`,
     type:"input",
     answer:answer,
     note:`הקפיצה היא ${dir<0?"ירידה":"עלייה"} של ${fmt(step)} בכל פעם.`
@@ -441,7 +441,7 @@ function genCompareFractions(L){
   return {
     prompt:`איזה סימן מתאים?<br><span class="fracbox">${fracHTML(n1,d1)} <span style="font-size:26px">⬜</span> ${fracHTML(n2,d2)}</span>`,
     type:"mc",
-    choices:shuffle(["<",">","="]).map(c=>({html:`<span class="expr">${c}</span>`,correct:c===sign})),
+    choices:shuffle(["<",">","="]).map(c=>({html:`<span class="ltr expr">${c}</span>`,correct:c===sign})),
     note: mode==="sameDen" ? "מכנה שווה — ככל שהמונה גדול יותר, השבר גדול יותר." : "מונה שווה — ככל שהמכנה גדול יותר, השבר קטן יותר."
   };
 }
@@ -459,7 +459,7 @@ function genComposeWhole(L){
 function genCompleteToWhole(L){
   if(Math.random()<0.5){
     const den=rint(3,lv(L,6,9,12)), num=rint(1,den-1);
-    return {prompt:`כמה חסר ל-${fracHTML(num,den)} כדי להשלים לשלם?<br>הקלידי את המונה (המכנה הוא ${den}):`,
+    return {prompt:`כמה חסר ל-${fracHTML(num,den)} כדי להשלים לשלם?<br>הקלידו את המונה (המכנה הוא ${den}):`,
             type:"input",answer:den-num,
             note:`${fracHTML(num,den)} + ${fracHTML(den-num,den)} = שלם.`};
   }
@@ -748,7 +748,7 @@ function answerInput(inp){
 }
 
 const PRAISE=["כל הכבוד! 🎉","מעולה! ⭐","יש! 💪","נכון מאוד! 😃","ניצחון! 🏆","בול! 🎯"];
-const ENCOURAGE=["כמעט! נסי בשאלה הבאה 💛","לא נורא, ממשיכים! 🌈","טעות קטנה — את תצליחי בבאה! ✨"];
+const ENCOURAGE=["כמעט! בשאלה הבאה זה יסתדר 💛","לא נורא, ממשיכים! 🌈","טעות קטנה — בשאלה הבאה נצליח! ✨"];
 
 function finish(ok, correctText){
   state.score.t++;
