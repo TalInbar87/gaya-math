@@ -76,7 +76,12 @@
   .chip{background:#fff; border:1.5px solid var(--line); border-radius:999px; padding:7px 14px; cursor:pointer; font-size:13.5px; font-weight:600; color:var(--muted);}
   .chip.active{background:var(--accent); border-color:var(--accent); color:#fff;}
 
-  .qcard{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px 24px; box-shadow:var(--shadow);}
+  .qcard{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px 24px; box-shadow:var(--shadow); position:relative;}
+  .speak-btn{position:absolute; top:14px; left:14px; width:42px; height:42px; border-radius:50%; border:1.5px solid var(--line);
+    background:#fff; cursor:pointer; font-size:20px; line-height:1; display:flex; align-items:center; justify-content:center; z-index:2; transition:transform .1s, background .12s, border-color .12s;}
+  .speak-btn:hover{border-color:var(--accent); background:var(--accent-weak);}
+  .speak-btn:active{transform:scale(.92);}
+  .speak-btn.speaking{background:var(--accent); border-color:var(--accent); animation:pulse 1s infinite;}
   .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
   .qprompt b{color:var(--accent);}
   .expr{font-size:29px; font-weight:800;}
@@ -187,6 +192,7 @@
     <div class="subchips" id="subchips"></div>
     <div class="confetti" id="confetti"></div>
     <div class="qcard">
+      <button class="speak-btn" id="speakBtn" title="הקראת השאלה" aria-label="הקראת השאלה">🔊</button>
       <div class="qprompt" id="qprompt"></div>
       <div id="qbody"></div>
       <div class="feedback" id="feedback"></div>
@@ -203,6 +209,7 @@
     </div>
     <div class="test-bar"><div class="test-bar-fill" id="tBar"></div></div>
     <div class="qcard">
+      <button class="speak-btn" id="tSpeakBtn" title="הקראת השאלה" aria-label="הקראת השאלה">🔊</button>
       <div class="qprompt" id="tPrompt"></div>
       <div id="tBody"></div>
       <div class="nextrow" id="tNext"></div>
@@ -805,43 +812,30 @@ function genDiagonalDraw(L){
 
 /* ========================= Topics config ========================= */
 const TOPICS={
-  numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f46e5",desc:"ערך הספרה, השוואה, סדרות, ציר, חיבור וחיסור",
+  numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f46e5",desc:"ערך המקום, השוואה, סדרות, ציר, חיבור וחיסור",
     subs:[
-      {id:"place",name:"ערך הספרה",gen:genPlaceValue},
-      {id:"compare",name:"השוואה",gen:genCompare},
-      {id:"seq",name:"סדרות",gen:genSequence},
-      {id:"expand",name:"ייצוג מורחב",gen:genExpanded},
-      {id:"line",name:"ציר מספרים",gen:genNumberLine},
-      {id:"addsub",name:"חיבור וחיסור",gen:genAddSub}
+      {id:"place",name:"ערך המקום וייצוג",gens:[genPlaceValue,genExpanded]},
+      {id:"order",name:"השוואה, סדרות וציר",gens:[genCompare,genSequence,genNumberLine]},
+      {id:"addsub",name:"חיבור וחיסור",gens:[genAddSub]}
     ]},
   multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"לוח הכפל, ×/÷ ב-10/100/1000, עשרות ומאות",
     subs:[
-      {id:"tt",name:"לוח הכפל",gen:genTimesTable},
-      {id:"pow",name:"×/÷ 10, 100, 1000",gen:genByPowers},
-      {id:"whole",name:"עשרות ומאות שלמות",gen:genWholeTensHundreds}
+      {id:"tt",name:"לוח הכפל",gens:[genTimesTable]},
+      {id:"scale",name:"×/÷ ב-10/100/1000 ועשרות שלמות",gens:[genByPowers,genWholeTensHundreds]}
     ]},
   fractions:{title:"שברים",emoji:"🍕",color:"#d97706",desc:"שבר כחלק משלם, השוואה, הרכבת והשלמת השלם",
     subs:[
-      {id:"part",name:"שבר כחלק משלם",gen:genFractionOfWhole},
-      {id:"cmp",name:"השוואת שברים",gen:genCompareFractions},
-      {id:"compose",name:"הרכבת השלם",gen:genComposeWhole},
-      {id:"complete",name:"השלמה לשלם",gen:genCompleteToWhole}
+      {id:"part",name:"שבר כחלק משלם",gens:[genFractionOfWhole]},
+      {id:"cmp",name:"השוואת שברים",gens:[genCompareFractions]},
+      {id:"whole",name:"הרכבת והשלמת השלם",gens:[genComposeWhole,genCompleteToWhole]}
     ]},
-  geometry:{title:"גאומטריה",emoji:"📐",color:"#7c3aed",desc:"זוויות, משולשים, אלכסונים, מקבילות ומאונכות",
+  geometry:{title:"גאומטריה",emoji:"📐",color:"#7c3aed",desc:"זוויות, משולשים, אלכסונים, מקבילות ומרובעים",
     subs:[
-      {id:"angle",name:"סוגי זוויות",gen:genAngleType},
-      {id:"perp",name:"מאונכות וזווית ישרה",gen:genPerpendicular},
-      {id:"lines",name:"מקבילות / מאונכות",gen:genLinesRelation},
-      {id:"tri-sides",name:"משולשים לפי צלעות",gen:genTriangleBySides},
-      {id:"tri-angles",name:"משולשים לפי זוויות",gen:genTriangleByAngles},
-      {id:"diag-id",name:"מהו אלכסון?",gen:genIsDiagonal},
-      {id:"diag-draw",name:"מתיחת אלכסונים",gen:genDiagonalDraw},
-      {id:"diag-count",name:"כמה אלכסונים?",gen:genDiagonalCount},
-      {id:"parallel-quad",name:"צלעות מקבילות במרובע",gen:genParallelPairs},
-      {id:"quad-id",name:"מלבן וריבוע",gen:genQuadIdentify},
-      {id:"rect-id",name:"האם זה מלבן?",gen:genRectIdentify},
-      {id:"quad-props",name:"תכונות ואלכסונים",gen:genQuadProps},
-      {id:"quad-facts",name:"שאלות מספריות",gen:genQuadFacts}
+      {id:"angle",name:"זוויות",gens:[genAngleType]},
+      {id:"tri",name:"משולשים",gens:[genTriangleBySides,genTriangleByAngles]},
+      {id:"parperp",name:"מקבילות ומאונכות",gens:[genLinesRelation,genPerpendicular]},
+      {id:"diag",name:"אלכסונים",gens:[genIsDiagonal,genDiagonalDraw,genDiagonalCount]},
+      {id:"quad",name:"מלבן, ריבוע וצלעות",gens:[genQuadIdentify,genRectIdentify,genParallelPairs,genQuadProps,genQuadFacts]}
     ]}
 };
 
@@ -935,8 +929,8 @@ function setPool(id,chipEl){
 }
 function currentGens(){
   const t=TOPICS[state.topic];
-  if(state.poolId==="__all__") return t.subs.map(s=>s.gen);
-  return [t.subs.find(s=>s.id===state.poolId).gen];
+  if(state.poolId==="__all__") return t.subs.flatMap(s=>s.gens);
+  return t.subs.find(s=>s.id===state.poolId).gens;
 }
 function goHome(){ $("exercise").classList.add("hidden"); $("home").classList.remove("hidden"); }
 
@@ -947,6 +941,7 @@ function updateScore(){
 }
 
 function nextQuestion(){
+  stopSpeech();
   state.answered=false;
   $("feedback").textContent=""; $("feedback").className="feedback"; $("feedback").style.color="";
   $("nextrow").innerHTML=""; $("confetti").textContent="";
@@ -1078,6 +1073,53 @@ function saveStats(ok){
   }catch(e){}
 }
 
+/* ========================= Speech (read question aloud) ========================= */
+// Convert a question's HTML prompt into clean Hebrew-readable text.
+function questionSpeechText(promptHTML){
+  const div=document.createElement("div");
+  div.innerHTML=promptHTML||"";
+  div.querySelectorAll("br").forEach(b=>b.replaceWith(document.createTextNode(". "))); // line breaks -> pause
+  // fractions: "3/4" -> "3 חלקי 4"; "?" -> "כמה"
+  div.querySelectorAll(".frac").forEach(f=>{
+    let num=(f.querySelector(".num")||{}).textContent||"";
+    let den=(f.querySelector(".den")||{}).textContent||"";
+    if(num==="?") num="כמה"; if(den==="?") den="כמה";
+    f.replaceWith(document.createTextNode(" "+num+" חלקי "+den+" "));
+  });
+  div.querySelectorAll("svg").forEach(s=>s.remove()); // visuals aren't spoken
+  let t=div.textContent||"";
+  t=t.replace(/,(?=\d)/g,"")        // remove thousands separators
+     .replace(/[—–]/g," , ")        // dashes -> pause
+     .replace(/×/g," כפול ")
+     .replace(/÷/g," חלקי ")
+     .replace(/\s:\s/g," חלקי ")    // " : " as division
+     .replace(/:/g," ")
+     .replace(/\+/g," ועוד ")
+     .replace(/−/g," פחות ")
+     .replace(/=/g," שווה ")
+     .replace(/>/g," גדול מ ")
+     .replace(/</g," קטן מ ")
+     .replace(/⬜|_{2,}/g," מה חסר ")
+     .replace(/\s+/g," ")
+     .trim();
+  return t;
+}
+function speak(text, btn){
+  try{
+    if(!("speechSynthesis" in window) || !text) return;
+    const synth=window.speechSynthesis;
+    synth.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang="he-IL"; u.rate=0.95;
+    const v=(synth.getVoices()||[]).find(x=>/he|iw/i.test(x.lang||""));
+    if(v) u.voice=v;
+    if(btn){ u.onstart=()=>btn.classList.add("speaking"); u.onend=u.onerror=()=>btn.classList.remove("speaking"); }
+    synth.speak(u);
+  }catch(e){}
+}
+function stopSpeech(){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+function speakFromEl(promptId, btn){ speak(questionSpeechText($(promptId).innerHTML), btn); }
+
 /* ========================= Test mode ========================= */
 function openTestDialog(){ $("testDialog").classList.remove("hidden"); }
 function closeTestDialog(){ $("testDialog").classList.add("hidden"); }
@@ -1090,9 +1132,9 @@ function buildTest(){
   const qs=[];
   roundLevels.forEach(lvl=>{
     topicOrder.forEach(tk=>{
-      const subs=TOPICS[tk].subs.filter(s=>s.gen!==genDiagonalDraw);
+      const gens=TOPICS[tk].subs.flatMap(s=>s.gens).filter(g=>g!==genDiagonalDraw);
       let q, guard=0;
-      do{ q=pick(subs).gen(lvl); guard++; }while(q.type==="diagonals" && guard<12);
+      do{ q=pick(gens)(lvl); guard++; }while(q.type==="diagonals" && guard<12);
       q._topic=tk; q._level=lvl; qs.push(q);
     });
   });
@@ -1119,6 +1161,7 @@ function updateTimerDisplay(){
   el.classList.toggle("danger", s<=60);
 }
 function renderTestQuestion(){
+  stopSpeech();
   const t=state.test; t.answered=false;
   const q=t.questions[t.idx];
   $("tIdx").textContent=t.idx+1;
@@ -1168,6 +1211,7 @@ function showTestNext(){
   setTimeout(()=>{const b=$("tNextBtn"); if(b) b.focus();},30);
 }
 function quitTest(){
+  stopSpeech();
   if(state.test && state.test.timerId) clearInterval(state.test.timerId);
   showOnly("home");
 }
@@ -1208,7 +1252,7 @@ function renderResults(correct,total,pct,byTopic,timeUp){
 function runSelfTests(){
   let errors=0;
   const allGens=[];
-  Object.values(TOPICS).forEach(t=>t.subs.forEach(s=>allGens.push([s.name,s.gen])));
+  Object.values(TOPICS).forEach(t=>t.subs.forEach(s=>s.gens.forEach(g=>allGens.push([s.name,g]))));
   ["easy","med","hard"].forEach(L=>{
     allGens.forEach(([name,gen])=>{
       for(let i=0;i<40;i++){
@@ -1253,6 +1297,9 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("testQuit").onclick=quitTest;
   $("rAgain").onclick=startTest;
   $("rHome").onclick=()=>showOnly("home");
+  $("speakBtn").onclick=()=>speakFromEl("qprompt",$("speakBtn"));
+  $("tSpeakBtn").onclick=()=>speakFromEl("tPrompt",$("tSpeakBtn"));
+  try{ window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged=function(){}; }catch(e){}
   runSelfTests();
 });
 </script>
