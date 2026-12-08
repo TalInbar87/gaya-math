@@ -90,7 +90,10 @@
   .speak-btn, .tts-status{display:none !important;}
   .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
   .qprompt b{color:var(--accent);}
-  .expr{font-size:29px; font-weight:800;}
+  .expr{direction:ltr; unicode-bidi:isolate; display:inline-flex; flex-wrap:wrap; justify-content:center;
+    align-items:center; gap:6px 12px; font-size:clamp(18px,6vw,29px); font-weight:800; max-width:100%; line-height:1.5;}
+  .expr .sep{opacity:.4;}
+  .expr .blank{display:inline-block; width:54px; border-bottom:3px solid currentColor; align-self:flex-end; margin-bottom:6px;}
   svg{max-width:100%; height:auto; display:block; margin:12px auto;}
   #qbody svg, .qprompt svg{max-height:230px;}
   .fracbox svg{max-height:110px; margin:8px auto;}
@@ -472,9 +475,10 @@ function genSequence(L){
   const start = dir>0 ? rint(2,60)*step : rint(len+3,60)*step;
   const terms=[]; for(let i=0;i<len;i++) terms.push(start+dir*step*i);
   const answer=start+dir*step*len;
-  const shown=terms.map(t=>fmt(t)).join(" ، ")+" ، ___";
+  const sep='<span class="sep">،</span>';
+  const shown=terms.map(t=>`<span>${fmt(t)}</span>`).join(sep)+sep+'<span class="blank" aria-label="השלימו"></span>';
   return {
-    prompt:`השלימו את הסדרה:<br><span class="expr ltr">${shown}</span>`,
+    prompt:`השלימו את הסדרה:<br><span class="expr">${shown}</span>`,
     type:"input",
     answer:answer,
     note:`הקפיצה היא ${dir<0?"ירידה":"עלייה"} של ${fmt(step)} בכל פעם.`
