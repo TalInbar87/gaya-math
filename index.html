@@ -1138,16 +1138,25 @@ function buildLevelSel(){
 
 // a question's identity: its prompt text (+ answer). Used to avoid repeats within one topic session.
 function qKey(q){ return q.prompt+"|"+(q.answer!==undefined?q.answer:"")+"|"+(q.start!==undefined?q.start:""); }
-// draw a fresh question from gens that is not in `seen` (falls back to a repeat only if the pool is truly exhausted)
-function freshQuestion(gens,level,seen,reject){
-  let q;
-  for(let i=0;i<80;i++){
+// draw a fresh question from gens that is not in `seen`.
+// strict=true → return null when the pool is exhausted (practice shows a "finished" notice); otherwise allow a repeat.
+function freshQuestion(gens,level,seen,reject,strict){
+  let q, fresh=false;
+  for(let i=0;i<300;i++){
     q=pick(gens)(level);
     if(reject && reject(q)) continue;
-    if(!seen.has(qKey(q))) break;
+    if(!seen.has(qKey(q))){ fresh=true; break; }
   }
+  if(!fresh && strict) return null;
   seen.add(qKey(q));
   return q;
+}
+function showPoolDone(){
+  state.answered=true;
+  $("qprompt").innerHTML=`🏁 סיימת את כל השאלות כאן!<div class="note" style="margin-top:8px">אפשר לבחור תת-נושא או רמה אחרים למעלה, או להתחיל את הנושא מחדש.</div>`;
+  $("qbody").innerHTML="";
+  $("nextrow").innerHTML=`<button class="btn btn-primary" id="poolRestart">להתחיל את הנושא מחדש 🔄</button>`;
+  $("poolRestart").onclick=()=>{ state.seen=new Set(); nextQuestion(); };
 }
 function openTopic(key){
   state.topic=key;
@@ -1197,7 +1206,8 @@ function nextQuestion(){
   $("feedback").textContent=""; $("feedback").className="feedback"; $("feedback").style.color="";
   $("nextrow").innerHTML=""; $("confetti").textContent="";
   if(!state.seen) state.seen=new Set();
-  const q=freshQuestion(currentGens(),state.level,state.seen);
+  const q=freshQuestion(currentGens(),state.level,state.seen,null,true);
+  if(!q){ showPoolDone(); return; }
   state.current=q;
   $("qprompt").innerHTML=q.prompt;
   const body=$("qbody");
