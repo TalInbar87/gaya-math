@@ -91,7 +91,7 @@
   .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
   .qprompt b{color:var(--accent);}
   .expr{font-size:clamp(20px,6.5vw,29px); font-weight:800;}
-  .seq{direction:rtl; unicode-bidi:isolate; display:inline-flex; flex-wrap:wrap; justify-content:center;
+  .seq{direction:ltr; unicode-bidi:isolate; display:inline-flex; flex-wrap:wrap; justify-content:center;
     align-items:center; gap:6px 12px; font-size:clamp(18px,6vw,29px); font-weight:800; max-width:100%; line-height:1.5;}
   .cmp-q{font-size:26px; font-weight:800; min-width:30px; text-align:center;}
   .seq .sep{opacity:.45;}
@@ -491,7 +491,7 @@ function genSequence(L){
   const terms=[]; for(let i=0;i<len;i++) terms.push(start+dir*step*i);
   const answer=start+dir*step*len;
   const sep='<span class="sep">,</span>';
-  // Hebrew reading order: first term on the right, the blank at the far left
+  // math order: left to right, the blank at the far right
   // each term carries its own comma, so a line never starts with an orphan separator
   const shown=terms.map(t=>`<span class="term"><span class="sn">${fmt(t)}</span>${sep}</span>`).join("")+'<span class="blank" aria-label="השלימו"></span>';
   return {
