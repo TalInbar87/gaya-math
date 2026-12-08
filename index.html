@@ -1136,8 +1136,22 @@ function buildLevelSel(){
   });
 }
 
+// a question's identity: its prompt text (+ answer). Used to avoid repeats within one topic session.
+function qKey(q){ return q.prompt+"|"+(q.answer!==undefined?q.answer:"")+"|"+(q.start!==undefined?q.start:""); }
+// draw a fresh question from gens that is not in `seen` (falls back to a repeat only if the pool is truly exhausted)
+function freshQuestion(gens,level,seen,reject){
+  let q;
+  for(let i=0;i<80;i++){
+    q=pick(gens)(level);
+    if(reject && reject(q)) continue;
+    if(!seen.has(qKey(q))) break;
+  }
+  seen.add(qKey(q));
+  return q;
+}
 function openTopic(key){
   state.topic=key;
+  state.seen=new Set();
   state.score={c:0,t:0,streak:0};
   const t=TOPICS[key];
   $("exTitle").textContent=t.emoji+" "+t.title;
@@ -1182,8 +1196,8 @@ function nextQuestion(){
   state.answered=false;
   $("feedback").textContent=""; $("feedback").className="feedback"; $("feedback").style.color="";
   $("nextrow").innerHTML=""; $("confetti").textContent="";
-  const gen=pick(currentGens());
-  const q=gen(state.level);
+  if(!state.seen) state.seen=new Set();
+  const q=freshQuestion(currentGens(),state.level,state.seen);
   state.current=q;
   $("qprompt").innerHTML=q.prompt;
   const body=$("qbody");
@@ -1413,12 +1427,11 @@ function showOnly(id){ ["home","exercise","test","results"].forEach(s=>$(s).clas
 function buildTest(){
   const topicOrder=["numbers","multdiv","fractions","geometry"];
   const roundLevels=["easy","easy","med","med","hard"];
-  const qs=[];
+  const qs=[], seen=new Set();
   roundLevels.forEach(lvl=>{
     topicOrder.forEach(tk=>{
       const gens=TOPICS[tk].subs.flatMap(s=>s.gens).filter(g=>g!==genDiagonalDraw);
-      let q, guard=0;
-      do{ q=pick(gens)(lvl); guard++; }while(q.type==="diagonals" && guard<12);
+      const q=freshQuestion(gens,lvl,seen,x=>x.type==="diagonals");
       q._topic=tk; q._level=lvl; qs.push(q);
     });
   });
@@ -1562,6 +1575,7 @@ function runSelfTests(){
   for(let r=0;r<12;r++){
     const tq=buildTest();
     if(tq.length!==20){console.error("buildTest length",tq.length);errors++;break;}
+    if(new Set(tq.map(qKey)).size!==20){console.error("buildTest has a repeated question");errors++;break;}
     const cnt={};
     tq.forEach(q=>{ cnt[q._topic]=(cnt[q._topic]||0)+1; if(q.type==="diagonals"){console.error("test contains interactive diagonals");errors++;} });
     if(Object.keys(cnt).length!==4 || Object.values(cnt).some(n=>n!==5)){console.error("buildTest not 5 per topic",cnt);errors++;break;}
