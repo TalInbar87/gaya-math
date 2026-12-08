@@ -405,8 +405,7 @@ const NAMED_QUADS={
   rhombus:{name:"מעוין", pairs:2, pts:[[150,45],[235,120],[150,195],[65,120]]},
   trapezoid:{name:"טרפז", pairs:1, pts:[[52,172],[248,172],[198,68],[102,68]]},
   rtrapezoid:{name:"טרפז ישר־זווית", pairs:1, pts:[[65,172],[235,172],[180,68],[65,68]]},
-  kite:{name:"דלתון", pairs:0, pts:[[150,42],[212,120],[150,206],[88,120]]},
-  general:{name:"מרובע כללי", pairs:0, pts:[[70,62],[242,82],[206,186],[92,158]]}
+  general:{name:"מרובע כללי", pairs:0, pts:[[70,70],[240,50],[215,190],[95,150]]}
 };
 function svgPerp(kind){
   const W=260,H=190;
@@ -914,7 +913,7 @@ function genQuadIdentify(L){
 }
 function genRectIdentify(L){
   const kinds = L==='easy' ? ["rect","square","parallelogram","trapezoid"]
-                           : ["rect","square","parallelogram","rhombus","trapezoid","rtrapezoid","kite"];
+                           : ["rect","square","parallelogram","rhombus","trapezoid","rtrapezoid","general"];
   const kind=pick(kinds);
   const Q=NAMED_QUADS[kind];
   const isRect = (kind==="rect"||kind==="square");
@@ -940,7 +939,7 @@ function genQuadProps(L){
 }
 function genIsDiagonal(L){
   const n=4;
-  const pts=NAMED_QUADS[pick(lv(L,["square","rect"],["square","rect","parallelogram","trapezoid"],["parallelogram","rhombus","trapezoid","kite","general"]))].pts;
+  const pts=NAMED_QUADS[pick(lv(L,["square","rect"],["square","rect","parallelogram","trapezoid"],["parallelogram","rhombus","trapezoid","rtrapezoid","general"]))].pts;
   const kind=pick(["diag","diag","side","vertex-edge"]);
   let A,B,note,isDiag;
   if(kind==="side"){
@@ -976,20 +975,19 @@ function genDiagonalCount(L){
   return {prompt:it.q,type:"input",answer:it.a,note:it.note};
 }
 function genParallelPairs(L){
-  const countKinds=["square","rect","parallelogram","rhombus","trapezoid","rtrapezoid","kite"];
-  const nameKinds=["square","rect","parallelogram","rhombus","trapezoid","kite"];
-  const pairWord=p=>p===0?"אין זוגות של צלעות מקבילות":p===1?"זוג אחד של צלעות מקבילות":"שני זוגות של צלעות מקבילות";
+  const countKinds=["square","rect","parallelogram","rhombus","trapezoid","rtrapezoid","general"];
+    const pairWord=p=>p===0?"אין זוגות של צלעות מקבילות":p===1?"זוג אחד של צלעות מקבילות":"שני זוגות של צלעות מקבילות";
   if(Math.random()<0.5){
-    const kind=pick(L==='easy'?["square","rect","trapezoid","kite"]:countKinds);
+    const kind=pick(L==='easy'?["square","rect","trapezoid","general"]:countKinds);
     const Q=NAMED_QUADS[kind];
     return {
       prompt:`כמה זוגות של צלעות מקבילות יש במרובע הזה?<br>${svgPoly(Q.pts,"",{dots:false})}`,
       type:"mc",
       choices:shuffle([0,1,2]).map(v=>({html:String(v),correct:v===Q.pairs})),
-      note:`${Q.name}: ${pairWord(Q.pairs)}.`
+      note:`במרובע הזה ${pairWord(Q.pairs)}. (צלעות מקבילות — צלעות שלעולם לא נפגשות, גם אם נמשיך אותן.)`
     };
   }
-  const kind=pick(["square","rect","trapezoid","kite","parallelogram"]);
+  const kind=pick(["square","rect","trapezoid","general","parallelogram"]);
   const Q=NAMED_QUADS[kind];
   const lab = kind==="square"?"ריבוע" : kind==="rect"?"מלבן" : "לא ריבוע ולא מלבן";
   return {
@@ -1013,7 +1011,7 @@ function genPerpendicular(L){
 }
 function genDiagonalDraw(L){
   const n=4;
-  const pts=NAMED_QUADS[pick(lv(L,["square","rect"],["parallelogram","trapezoid","rect"],["kite","general","rhombus"]))].pts;
+  const pts=NAMED_QUADS[pick(lv(L,["square","rect"],["parallelogram","trapezoid","rect"],["general","rhombus","rtrapezoid"]))].pts;
   const start=rint(0,n-1);
   return {
     type:"diagonals",
