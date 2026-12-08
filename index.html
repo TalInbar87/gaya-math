@@ -358,9 +358,8 @@ function svgLines(relation){
 function svgQuad(kind){
   const W=260,H=180;
   let r = kind==='square' ? {x:65,y:30,w:120,h:120} : {x:35,y:45,w:190,h:90};
-  const t=`<text x="${r.x+r.w/2}" y="${r.y-10}" text-anchor="middle" font-size="14" fill="#6b7596" dir="ltr">${r.w}×${r.h}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img">
-    <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#dbe3ff" stroke="#3f5bf0" stroke-width="4"/>${t}</svg>`;
+    <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#dbe3ff" stroke="#3f5bf0" stroke-width="4"/></svg>`;
 }
 
 /* ----- polygon helpers (diagonals / parallel sides / perpendicular) ----- */
@@ -411,7 +410,7 @@ function svgPerp(kind){
 /* ========================= Question generators (level-aware) ========================= */
 
 /* ---- Topic 1: numbers up to a million ---- */
-const PLACE_NAMES=["יחידות","עשרות","מאות","אלפים","עשרות אלפים","מאות אלפים"];
+const PLACE_NAMES=["אחדות","עשרות","מאות","אלפים","עשרות אלפים","מאות אלפים"];
 function genPlaceValue(L){
   const min=lv(L,100,10000,100000), max=lv(L,9999,99999,999999);
   let s, pos;
@@ -433,23 +432,14 @@ function genPlaceValue(L){
   const value=digit*place;
   const n=Number(s.join(""));
   const name=PLACE_NAMES[power];
-  if(Math.random()<0.5){
-    // Form A: which place is the digit in? (answers are place-value names)
-    let opts=PLACE_NAMES.slice(0,len);
-    if(opts.length>4){ opts=[name,...shuffle(opts.filter(x=>x!==name)).slice(0,3)]; }
-    return {
-      prompt:`במספר <b class="ltr">${fmt(n)}</b> — באיזה מקום נמצאת הספרה ${digit}?`,
-      type:"mc",
-      choices:shuffle(opts).map(x=>({html:x,correct:x===name})),
-      note:`${digit} ${name} = ${fmt(value)}.`
-    };
-  }
-  // Form B: what is the value of the digit?
+  // Which place is the digit in? Answers are the place-name text only (אחדות / עשרות / ...)
+  let opts=PLACE_NAMES.slice(0,len);
+  if(opts.length>4){ opts=[name,...shuffle(opts.filter(x=>x!==name)).slice(0,3)]; }
   return {
-    prompt:`במספר <b class="ltr">${fmt(n)}</b> — מה <b>הערך</b> של הספרה ${digit}?`,
+    prompt:`במספר <b class="ltr">${fmt(n)}</b> — באיזה מקום נמצאת הספרה ${digit}?`,
     type:"mc",
-    choices:mcFromNumbers(value,[digit, digit*10, place, value*10, Math.round(value/10)]),
-    note:`${digit} ${name} = ${fmt(value)}.`
+    choices:shuffle(opts).map(x=>({html:x,correct:x===name})),
+    note:`הספרה ${digit} נמצאת במקום ה${name}, כלומר ${digit} ${name} = ${fmt(value)}.`
   };
 }
 function genCompare(L){
@@ -751,15 +741,11 @@ function genIsDiagonal(L){
   };
 }
 function genDiagonalCount(L){
-  const POLY={4:"מרובע",5:"מחומש",6:"משושה",7:"משובע"};
-  const n = lv(L,pick([4,5]),pick([4,5,6]),pick([5,6,7]));
+  const POLY={4:"מרובע",5:"מחומש",6:"משושה"};
+  const n = lv(L,4,5,6);
   const name=POLY[n];
-  if(Math.random()<0.55){
-    return {prompt:`כמה אלכסונים אפשר למתוח מקודקוד אחד ב${name}?`,type:"input",answer:n-3,
-      note:`מכל קודקוד יוצאים אלכסונים לכל הקודקודים חוץ מעצמו ומשני השכנים — כלומר ${n}−3 = ${n-3}.`};
-  }
-  return {prompt:`כמה אלכסונים יש בסך הכול ב${name}?`,type:"input",answer:n*(n-3)/2,
-    note:`במצולע בעל ${n} צלעות יש ${n}×(${n}−3)÷2 = ${n*(n-3)/2} אלכסונים.`};
+  return {prompt:`כמה אלכסונים אפשר למתוח מקודקוד אחד ב${name}?`,type:"input",answer:n-3,
+    note:`מכל קודקוד יוצאים אלכסונים לכל הקודקודים חוץ מעצמו ומשני השכנים — כלומר ${n}−3 = ${n-3}.`};
 }
 function genParallelPairs(L){
   const countKinds=["square","rect","parallelogram","rhombus","trapezoid","rtrapezoid","kite"];
@@ -1104,17 +1090,24 @@ function questionSpeechText(promptHTML){
      .trim();
   return t;
 }
+let VOICES=[];
+function loadVoices(){ try{ VOICES=window.speechSynthesis.getVoices()||[]; }catch(e){ VOICES=[]; } }
+function pickHeVoice(){
+  return VOICES.find(v=>/^(he|iw)([-_]|$)/i.test(v.lang||"")) ||
+         VOICES.find(v=>/(^|[^a-z])(he|iw)([-_]|$)/i.test(v.lang||"")) ||
+         VOICES.find(v=>/hebrew|carmit|עברית/i.test(v.name||"")) || null;
+}
 function speak(text, btn){
   try{
     if(!("speechSynthesis" in window) || !text) return;
     const synth=window.speechSynthesis;
     synth.cancel();
+    if(!VOICES.length) loadVoices();
     const u=new SpeechSynthesisUtterance(text);
-    u.lang="he-IL"; u.rate=0.95;
-    const v=(synth.getVoices()||[]).find(x=>/he|iw/i.test(x.lang||""));
-    if(v) u.voice=v;
+    u.lang="he-IL"; u.rate=0.92;
+    const v=pickHeVoice(); if(v){ u.voice=v; u.lang=v.lang||"he-IL"; }
     if(btn){ u.onstart=()=>btn.classList.add("speaking"); u.onend=u.onerror=()=>btn.classList.remove("speaking"); }
-    synth.speak(u);
+    setTimeout(()=>{ try{ synth.speak(u); }catch(e){} }, 40); // avoid Chrome cancel/speak race
   }catch(e){}
 }
 function stopSpeech(){ try{ window.speechSynthesis.cancel(); }catch(e){} }
@@ -1299,7 +1292,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("rHome").onclick=()=>showOnly("home");
   $("speakBtn").onclick=()=>speakFromEl("qprompt",$("speakBtn"));
   $("tSpeakBtn").onclick=()=>speakFromEl("tPrompt",$("tSpeakBtn"));
-  try{ window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged=function(){}; }catch(e){}
+  loadVoices(); try{ window.speechSynthesis.onvoiceschanged=loadVoices; }catch(e){}
   runSelfTests();
 });
 </script>
