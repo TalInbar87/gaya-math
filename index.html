@@ -82,6 +82,10 @@
   .speak-btn:hover{border-color:var(--accent); background:var(--accent-weak);}
   .speak-btn:active{transform:scale(.92);}
   .speak-btn.speaking{background:var(--accent); border-color:var(--accent); animation:pulse 1s infinite;}
+  .tts-status{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:9999; max-width:88vw;
+    background:#1f2a44; color:#fff; padding:10px 16px; border-radius:12px; font-size:14px; font-weight:700;
+    box-shadow:0 8px 24px rgba(0,0,0,.25); text-align:center; direction:rtl;}
+  .tts-status.hidden{display:none;}
   .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
   .qprompt b{color:var(--accent);}
   .expr{font-size:29px; font-weight:800;}
@@ -199,6 +203,7 @@
       <div class="nextrow" id="nextrow"></div>
     </div>
   </section>
+  <div id="ttsStatus" class="tts-status hidden" aria-live="polite"></div>
 
   <!-- TEST -->
   <section id="test" class="hidden">
@@ -1106,21 +1111,34 @@ function pickHeVoice(){
          VOICES.find(v=>/(^|[^a-z])(he|iw)([-_]|$)/i.test(v.lang||"")) ||
          VOICES.find(v=>/hebrew|carmit|עברית/i.test(v.name||"")) || null;
 }
-let __utter=null; // keep a reference so iOS doesn't GC the utterance mid-speech
+let __utter=null;     // keep a reference so iOS doesn't GC the utterance mid-speech
+let __ttsTimer=null;
+function ttsStatus(msg){
+  const el=$("ttsStatus"); if(!el) return;
+  el.textContent=msg; el.classList.remove("hidden");
+  clearTimeout(__ttsTimer); __ttsTimer=setTimeout(()=>el.classList.add("hidden"), 4000);
+}
 function speak(text, btn){
+  if(!("speechSynthesis" in window)){ ttsStatus("הדפדפן לא תומך בהקראה"); return; }
+  if(!text){ return; }
+  const synth=window.speechSynthesis;
   try{
-    if(!("speechSynthesis" in window) || !text) return;
-    const synth=window.speechSynthesis;
-    try{ synth.cancel(); }catch(e){}
+    if(synth.speaking || synth.pending){ try{ synth.cancel(); }catch(e){} } // avoid cancel-swallow on iOS when idle
     if(!VOICES.length) loadVoices();
     const u=new SpeechSynthesisUtterance(text);
     __utter=u;
     u.lang="he-IL"; u.rate=0.92;
     const v=pickHeVoice(); if(v){ u.voice=v; u.lang=v.lang||"he-IL"; }
-    if(btn){ u.onstart=()=>btn.classList.add("speaking"); u.onend=u.onerror=()=>btn.classList.remove("speaking"); }
+    let started=false;
+    u.onstart=()=>{ started=true; if(btn) btn.classList.add("speaking"); ttsStatus("🔊 מקריא… (אם שקט: מתג השתקה/ווליום)"); };
+    u.onend=()=>{ if(btn) btn.classList.remove("speaking"); };
+    u.onerror=(e)=>{ if(btn) btn.classList.remove("speaking"); ttsStatus("שגיאת הקראה: "+((e&&e.error)||"לא ידוע")); };
     // iOS/Safari REQUIRE speak() synchronously inside the tap handler — no setTimeout, or it's silently muted.
     synth.speak(u);
-  }catch(e){}
+    try{ synth.resume(); }catch(e){}
+    ttsStatus("שולח להקראה… קול: "+(v?(v.name):"ברירת מחדל"));
+    setTimeout(()=>{ if(!started && !synth.speaking) ttsStatus("לא התחיל קול — בדוק מתג השתקה בצד האייפון + ווליום"); }, 1200);
+  }catch(e){ ttsStatus("שגיאה: "+(e&&e.message||e)); }
 }
 function stopSpeech(){ try{ window.speechSynthesis.cancel(); }catch(e){} }
 function speakFromEl(promptId, btn){ speak(questionSpeechText($(promptId).innerHTML), btn); }
