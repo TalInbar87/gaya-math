@@ -459,8 +459,33 @@ function genPlaceValue(L){
     note:`הספרה ${digit} נמצאת במקום ה${name}, כלומר ${digit} ${name} = ${fmt(value)}.`
   };
 }
+// value of a digit (the 7 in 47,320 is worth 7,000)
+function genDigitValue(L){
+  const min=lv(L,1000,10000,100000), max=lv(L,9999,99999,999999);
+  let s,pos;
+  for(let t=0;t<80;t++){
+    s=String(rint(min,max)).split("");
+    const c=[]; for(let i=0;i<s.length-1;i++){ if(s[i]!=="0" && s.filter(d=>d===s[i]).length===1) c.push(i); }
+    if(c.length){ pos=pick(c); break; }
+  }
+  if(pos===undefined){ s=["4","7","3","2","0"]; pos=1; }
+  const d=Number(s[pos]), power=s.length-1-pos, val=d*Math.pow(10,power);
+  return {prompt:`מה <b>הערך</b> של הספרה ${d} במספר <b class="ltr">${fmt(Number(s.join("")))}</b>?`,type:"input",answer:val,
+    note:`הספרה ${d} נמצאת במקום ה${PLACE_NAMES[power]}, ולכן ערכה ${fmt(val)}.`};
+}
+// representation by place units ("3 מאות אלפים, 5 אלפים ו-2 עשרות")
+function genPlaceUnits(L){
+  const len=lv(L,4,5,6);
+  let n; do{ n=rint(Math.pow(10,len-1),Math.pow(10,len)-1); }while(String(n).split("").filter(x=>x!=="0").length<2);
+  if(L!=='easy'){ const st=String(n).split(""); const z=rint(1,len-2); st[z]="0"; n=Number(st.join("")); }
+  const st=String(n), parts=[];
+  for(let i=0;i<st.length;i++){ const d=Number(st[i]); if(d) parts.push(`${d} ${PLACE_NAMES[st.length-1-i]}`); }
+  const text=parts.length>1 ? parts.slice(0,-1).join(", ")+" ו-"+parts[parts.length-1] : parts[0];
+  return {prompt:`כתבו את המספר בספרות:<br><b>${text}</b>`,type:"input",answer:n,
+    note:`${text} = ${fmt(n)}. (במקום שאין בו יחידות כותבים 0.)`};
+}
 function genCompare(L){
-  const min=lv(L,10,1000,100000), max=lv(L,99,99999,999999);
+  const min=lv(L,1000,10000,100000), max=lv(L,9999,99999,999999);
   const a=rint(min,max);
   const b=Math.random()<0.18 ? a : rint(min,max);
   const sign=a>b?">":a<b?"<":"=";
@@ -471,7 +496,7 @@ function genCompare(L){
   };
 }
 function genSequence(L){
-  const step=pick(lv(L,[1,2,5,10,20],[10,25,50,100],[100,250,1000,10000]));
+  const step=pick(lv(L,[10,20,50,100],[100,250,500,1000],[1000,2500,5000,10000,20000]));
   const dir = L==='easy'?1:(L==='hard'?pick([1,-1]):pick([1,1,-1]));
   const len=4;
   const start = dir>0 ? rint(2,60)*step : rint(len+3,60)*step;
@@ -487,7 +512,7 @@ function genSequence(L){
   };
 }
 function genExpanded(L){
-  const min=lv(L,100,1000,10000), max=lv(L,999,9999,999999);
+  const min=lv(L,1000,10000,100000), max=lv(L,9999,99999,999999);
   const n=rint(min,max);
   const s=String(n);
   const parts=[];
@@ -499,7 +524,7 @@ function genExpanded(L){
   return {prompt:`איזה מספר שווה ל:<br><span class="expr ltr">${expr}</span>`, type:"input", answer:n};
 }
 function genNumberLine(L){
-  const step=pick(lv(L,[1,5,10],[10,100,1000],[1000,5000,10000]));
+  const step=pick(lv(L,[10,100,1000],[100,1000,5000],[1000,10000,50000]));
   const start=rint(0,40)*step;
   const k=rint(1,9);
   const val=start+k*step;
@@ -512,7 +537,7 @@ function genNumberLine(L){
   };
 }
 function genAddSub(L){
-  const lo=lv(L,10,100,1000), hi=lv(L,99,9999,499999);
+  const lo=lv(L,100,1000,10000), hi=lv(L,9999,99999,499999);
   if(pick(["+","-"])==="+"){
     const a=rint(lo,hi), b=rint(lo,hi);
     return {prompt:`<span class="expr ltr">${fmt(a)} + ${fmt(b)} =</span>`,type:"input",answer:a+b};
@@ -526,7 +551,7 @@ function genAddSub(L){
 function genTimesTable(L){
   let a,b;
   if(L==='easy'){ a=pick([2,3,4,5,10]); b=pick([2,3,4,5,10]); }
-  else if(L==='hard'){ a=rint(2,12); b=rint(2,12); }
+  else if(L==='hard'){ a=rint(6,10); b=rint(3,10); }
   else { a=rint(2,10); b=rint(2,10); }
   if(Math.random()<lv(L,0.3,0.5,0.6)){
     return {prompt:`<span class="expr ltr">${a*b} : ${a} =</span>`,type:"input",answer:b};
@@ -574,8 +599,8 @@ function genMulWhole(L){
   if(L==='easy') return mulQ(rint(2,9)*10,rint(2,9));
   if(L==='med') return r<0.5 ? mulQ(rint(2,9)*10,rint(2,9)) : mulQ(rint(2,9)*100,rint(2,9));
   if(r<0.35) return mulQ(rint(2,9)*100,rint(2,9));
-  if(r<0.65) return mulQ(rint(2,9)*1000,rint(2,9));
-  return mulQ(rint(2,9)*10,rint(2,9)*10);
+  if(r<0.7) return mulQ(rint(2,9)*10,rint(2,9)*10);
+  return mulQ(rint(2,9)*100,rint(2,9)*10);
 }
 // workbook topic 2: the decomposition method  7 × 80 = 7 × 8 × 10
 function genMulTensMethod(L){
@@ -622,6 +647,15 @@ function genDivWhole(L){
     note:`${fmt(total)} = ${q*d} ${UN[unit]}. ${q*d} ${UN[unit]} : ${d} = ${q} ${UN[unit]} = ${fmt(q*unit)}.`};
 }
 // workbook topic 3: find the divisor / the dividend / the missing factor
+// division by whole tens / hundreds  (2,400 : 60 = 40)
+function genDivByTens(L){
+  const UN={10:"עשרות",100:"מאות"};
+  const dv=rint(2,9)*(L==='hard'?pick([10,100]):10);
+  const q = L==='easy' ? rint(2,9) : rint(2,9)*pick([1,10]);
+  const total=q*dv;
+  return {prompt:`<span class="expr ltr">${fmt(total)} : ${fmt(dv)} =</span>`,type:"input",answer:q,
+    note:`בודקים בכפל: ${fmt(q)} × ${fmt(dv)} = ${fmt(total)}, לכן ${fmt(total)} : ${fmt(dv)} = ${fmt(q)}.`};
+}
 function genFindMissing(L){
   const p=pick(lv(L,[10,100],[10,100,1000],[1,10,100,1000]));
   const q = L==='easy'?rint(2,9) : (L==='med'?rint(11,99):rint(11,999));
@@ -709,7 +743,7 @@ function genFracWords(L){
 }
 // workbook topics 2+4: compare — same denominator, same numerator, by completion to 1, whole / zero
 function genCompareFractions(L){
-  const mode=pick(lv(L,["sameDen","sameNum"],["sameDen","sameNum","toOne","toOne","oneZero"],["sameNum","sameDen","toOne","toOne","oneZero"]));
+  const mode=pick(lv(L,["sameDen","sameNum"],["sameDen","sameNum","sameNum","oneZero"],["sameNum","sameDen","sameNum","oneZero"]));
   let n1,d1,n2,d2,note;
   if(mode==="sameDen"){
     const d=rint(3,lv(L,6,9,12)); d1=d2=d; n1=rint(1,d-1); do{n2=rint(1,d-1);}while(n2===n1);
@@ -756,6 +790,17 @@ function genFillCompare(L){
     note:`המונים שווים, אז ${sign===">"?"השבר השני צריך להיות קטן יותר — כלומר מכנה גדול מ-":"השבר השני צריך להיות גדול יותר — כלומר מכנה קטן מ-"}${d}. (יש עוד תשובות נכונות — זו האחת שברשימה.)`};
 }
 // workbook topics 4-5: word problems (who read more of the book / whose garden bed is bigger)
+// compare by completion to the whole: 5/6 vs 7/8 (each is missing one piece)
+function genCompareByComplement(L){
+  const k = L==='hard' ? pick([1,2]) : 1;
+  const dm=lv(L,8,10,12);
+  let d1=rint(k+2,dm),d2; do{d2=rint(k+2,dm);}while(d2===d1);
+  const n1=d1-k, n2=d2-k;
+  const sign=d1>d2?">":"<";
+  const miss=d=>fracHTML(k,d);
+  return {prompt:`השוו בעזרת השלמה לשלם — איזה סימן מתאים?<br>${cmpRow(fracHTML(n1,d1),fracHTML(n2,d2))}`,type:"mc",choices:signChoices(sign),
+    note:`ל-${fracHTML(n1,d1)} חסר ${miss(d1)} עד השלם, ול-${fracHTML(n2,d2)} חסר ${miss(d2)}. ${miss(Math.max(d1,d2))} קטן יותר — לכן לשבר שחסר לו ${miss(Math.max(d1,d2))} הוא הגדול.`};
+}
 function genFracStory(L){
   if(L==='easy' || Math.random()<0.5){
     const dens=shuffle(lv(L,[2,3,4,5,6],[3,4,5,6,8],[4,5,6,7,8,9,10])).slice(0,3);
@@ -792,14 +837,9 @@ function genCompleteToWhole(L){
             type:"input",answer:den-num,
             note:`${fracHTML(num,den)} + ${fracHTML(den-num,den)} = שלם.`};
   }
-  const n=rint(2,lv(L,4,5,6));
-  const dm=lv(L,7,9,12);
-  let d1=rint(n+1,dm),d2; do{d2=rint(n+1,dm);}while(d2===d1);
-  const bigger = d1<d2 ? `${n}/${d1}` : `${n}/${d2}`;
-  return {prompt:`איזה שבר גדול יותר?<br><span class="fracbox">${fracHTML(n,d1)} &nbsp;או&nbsp; ${fracHTML(n,d2)}</span>`,
-          type:"mc",
-          choices:shuffle([`${n}/${d1}`,`${n}/${d2}`]).map(x=>{const[p,q]=x.split("/");return{html:fracHTML(p,q),correct:x===bigger};}),
-          note:`מונים שווים — המכנה הקטן יותר נותן שבר גדול יותר.`};
+  const den=rint(3,lv(L,6,8,10)), num=rint(1,den-1);
+  return {prompt:`כמה חלקים עוד צריך לצבוע כדי שכל השלם יהיה צבוע?<br>${svgFractionBar(num,den)}`,type:"input",answer:den-num,
+          note:`צבועים ${fracHTML(num,den)}; חסרים ${fracHTML(den-num,den)} כדי להשלים לשלם (${fracHTML(den,den)}).`};
 }
 
 /* ---- Topic 4: geometry ---- */
@@ -909,8 +949,8 @@ function genQuadProps(L){
   return {prompt:item.q,type:"mc",choices:shuffle(item.opts).map(o=>({html:o[0],correct:o[1]}))};
 }
 function genIsDiagonal(L){
-  const n = lv(L,4,5,pick([5,6]));
-  const pts=regPoly(n,150,122,96,pick([0,18,-15,36]));
+  const n=4;
+  const pts=NAMED_QUADS[pick(lv(L,["square","rect"],["square","rect","parallelogram","trapezoid"],["parallelogram","rhombus","trapezoid","kite","general"]))].pts;
   const kind=pick(["diag","diag","side","vertex-edge"]);
   let A,B,note,isDiag;
   if(kind==="side"){
@@ -937,11 +977,13 @@ function genIsDiagonal(L){
   };
 }
 function genDiagonalCount(L){
-  const POLY={4:"מרובע",5:"מחומש",6:"משושה"};
-  const n = lv(L,4,5,6);
-  const name=POLY[n];
-  return {prompt:`כמה אלכסונים אפשר למתוח מקודקוד אחד ב${name}?`,type:"input",answer:n-3,
-    note:`מכל קודקוד יוצאים אלכסונים לכל הקודקודים חוץ מעצמו ומשני השכנים — כלומר ${n}−3 = ${n-3}.`};
+  const bank=[
+    {q:"כמה אלכסונים יש במרובע?",a:2,note:"בכל מרובע יש 2 אלכסונים."},
+    {q:"כמה אלכסונים אפשר למתוח מקודקוד אחד של מרובע?",a:1,note:"מקודקוד אחד יוצא אלכסון אחד — אל הקודקוד שמולו (שני האחרים שכנים)."},
+    {q:"אלכסון במרובע מחבר שני קודקודים… כמה קודקודים יש למרובע?",a:4,note:"למרובע 4 קודקודים, ומכל אחד יוצא אלכסון אחד — 2 אלכסונים בסך הכול."}
+  ];
+  const it=pick(bank);
+  return {prompt:it.q,type:"input",answer:it.a,note:it.note};
 }
 function genParallelPairs(L){
   const countKinds=["square","rect","parallelogram","rhombus","trapezoid","rtrapezoid","kite"];
@@ -957,15 +999,14 @@ function genParallelPairs(L){
       note:`${Q.name}: ${pairWord(Q.pairs)}.`
     };
   }
-  const kind=pick(L==='easy'?["square","rect","trapezoid"]:nameKinds);
+  const kind=pick(["square","rect","trapezoid","kite","parallelogram"]);
   const Q=NAMED_QUADS[kind];
-  const allNames=uniq(nameKinds.map(k=>NAMED_QUADS[k].name));
-  const distract=shuffle(allNames.filter(x=>x!==Q.name)).slice(0,3);
+  const lab = kind==="square"?"ריבוע" : kind==="rect"?"מלבן" : "לא ריבוע ולא מלבן";
   return {
-    prompt:`איזה מרובע זה?<br>${svgPoly(Q.pts,"",{dots:false})}`,
+    prompt:`האם המרובע הוא ריבוע, מלבן, או אף אחד מהם?<br>${svgPoly(Q.pts,"",{dots:false})}`,
     type:"mc",
-    choices:shuffle([Q.name,...distract]).map(x=>({html:x,correct:x===Q.name})),
-    note:`${Q.name} — ${pairWord(Q.pairs)}.`
+    choices:shuffle(["ריבוע","מלבן","לא ריבוע ולא מלבן"]).map(x=>({html:x,correct:x===lab})),
+    note: kind==="square"?"4 זוויות ישרות ו-4 צלעות שוות — ריבוע." : kind==="rect"?"4 זוויות ישרות, הצלעות הנגדיות שוות — מלבן." : "לא כל הזוויות ישרות — לכן זה לא מלבן ולא ריבוע."
   };
 }
 function genPerpendicular(L){
@@ -981,8 +1022,8 @@ function genPerpendicular(L){
   };
 }
 function genDiagonalDraw(L){
-  const n = lv(L,4,5,6);
-  const pts=regPoly(n,150,125,98,pick([0,18,-18,36]));
+  const n=4;
+  const pts=NAMED_QUADS[pick(lv(L,["square","rect"],["parallelogram","trapezoid","rect"],["kite","general","rhombus"]))].pts;
   const start=rint(0,n-1);
   return {
     type:"diagonals",
@@ -996,30 +1037,30 @@ function genDiagonalDraw(L){
 const TOPICS={
   numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f46e5",desc:"ערך המקום, השוואה, סדרות, ציר, חיבור וחיסור",
     subs:[
-      {id:"place",name:"ערך המקום וייצוג",gens:[genPlaceValue,genExpanded]},
-      {id:"order",name:"השוואה, סדרות וציר",gens:[genCompare,genSequence,genNumberLine]},
-      {id:"addsub",name:"חיבור וחיסור",gens:[genAddSub]}
+      {id:"place",name:"ייצוגים וערך של ספרה",gens:[genPlaceValue,genDigitValue,genExpanded,genPlaceUnits]},
+      {id:"order",name:"השוואה, סדרות וציר מספרים",gens:[genCompare,genSequence,genNumberLine]},
+      {id:"addsub",name:"חיבור וחיסור עם ובלי המרה",gens:[genAddSub]}
     ]},
-  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"כפל ב-10/100/1,000, בעשרות ומאות שלמות, חילוק ובעיות מילוליות",
+  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"לוח הכפל, כפל וחילוק ב-10/100/1,000 ובעשרות ומאות שלמות",
     subs:[
       {id:"tt",name:"לוח הכפל",gens:[genTimesTable]},
-      {id:"mul10",name:"כפל ב-10, ב-100 וב-1,000",gens:[genMulPowers,genCompareProducts]},
-      {id:"mulwhole",name:"כפל בעשרות, מאות ואלפים שלמים",gens:[genMulWhole,genMulTensMethod,genWordMul]},
-      {id:"div",name:"חילוק בחד-ספרתי, ב-10, 100 ו-1,000",gens:[genDivPowers,genDivWhole,genFindMissing,genHowMany,genWordDiv]}
+      {id:"mul10",name:"כפל וחילוק ב-10, 100 ו-1,000",gens:[genMulPowers,genCompareProducts,genDivPowers,genFindMissing,genHowMany]},
+      {id:"mulwhole",name:"כפל וחילוק בעשרות ובמאות שלמות",gens:[genMulWhole,genMulTensMethod,genDivWhole,genDivByTens,genWordMul,genWordDiv]}
     ]},
-  fractions:{title:"שברים",emoji:"🍕",color:"#d97706",desc:"שבר כחלק משלם, מונה ומכנה, השוואה, השלמה ל-1",
+  fractions:{title:"שברים",emoji:"🍕",color:"#d97706",desc:"שבר כחלק משלם, השוואה, הרכבת השלם, השוואה בהשלמה לשלם",
     subs:[
       {id:"part",name:"שבר כחלק משלם",gens:[genFractionOfWhole,genNumDen,genFracWords]},
       {id:"cmp",name:"השוואת שברים",gens:[genCompareFractions,genFillCompare,genFracStory]},
-      {id:"whole",name:"הרכבת והשלמת השלם",gens:[genComposeWhole,genCompleteToWhole]}
+      {id:"whole",name:"הרכבת השלם",gens:[genComposeWhole,genCompleteToWhole]},
+      {id:"cmp1",name:"השוואה ע״י השלמה לשלם",gens:[genCompareByComplement]}
     ]},
   geometry:{title:"גאומטריה",emoji:"📐",color:"#7c3aed",desc:"זוויות, משולשים, אלכסונים, מקבילות ומרובעים",
     subs:[
       {id:"angle",name:"זוויות",gens:[genAngleType]},
       {id:"tri",name:"משולשים",gens:[genTriangleBySides,genTriangleByAngles]},
       {id:"parperp",name:"מקבילות ומאונכות",gens:[genLinesRelation,genPerpendicular]},
-      {id:"diag",name:"אלכסונים",gens:[genIsDiagonal,genDiagonalDraw,genDiagonalCount]},
-      {id:"quad",name:"מלבן, ריבוע וצלעות",gens:[genQuadIdentify,genRectIdentify,genParallelPairs,genQuadProps,genQuadFacts]}
+      {id:"diag",name:"אלכסונים במרובעים",gens:[genIsDiagonal,genDiagonalDraw,genDiagonalCount]},
+      {id:"quad",name:"מלבן וריבוע",gens:[genQuadIdentify,genRectIdentify,genParallelPairs,genQuadProps,genQuadFacts]}
     ]}
 };
 
