@@ -90,10 +90,12 @@
   .speak-btn, .tts-status{display:none !important;}
   .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
   .qprompt b{color:var(--accent);}
-  .expr{direction:ltr; unicode-bidi:isolate; display:inline-flex; flex-wrap:wrap; justify-content:center;
+  .expr{font-size:clamp(20px,6.5vw,29px); font-weight:800;}
+  .seq{direction:ltr; unicode-bidi:isolate; display:inline-flex; flex-wrap:wrap; justify-content:center;
     align-items:center; gap:6px 12px; font-size:clamp(18px,6vw,29px); font-weight:800; max-width:100%; line-height:1.5;}
-  .expr .sep{opacity:.4;}
-  .expr .blank{display:inline-block; width:54px; border-bottom:3px solid currentColor; align-self:flex-end; margin-bottom:6px;}
+  .cmp-q{font-size:26px; font-weight:800; min-width:30px; text-align:center;}
+  .seq .sep{opacity:.4;}
+  .seq .blank{display:inline-block; width:54px; border-bottom:3px solid currentColor; align-self:flex-end; margin-bottom:6px;}
   svg{max-width:100%; height:auto; display:block; margin:12px auto;}
   #qbody svg, .qprompt svg{max-height:230px;}
   .fracbox svg{max-height:110px; margin:8px auto;}
@@ -478,7 +480,7 @@ function genSequence(L){
   const sep='<span class="sep">،</span>';
   const shown=terms.map(t=>`<span>${fmt(t)}</span>`).join(sep)+sep+'<span class="blank" aria-label="השלימו"></span>';
   return {
-    prompt:`השלימו את הסדרה:<br><span class="expr">${shown}</span>`,
+    prompt:`השלימו את הסדרה:<br><span class="seq">${shown}</span>`,
     type:"input",
     answer:answer,
     note:`הקפיצה היא ${dir<0?"ירידה":"עלייה"} של ${fmt(step)} בכל פעם.`
@@ -531,34 +533,136 @@ function genTimesTable(L){
   }
   return {prompt:`<span class="expr ltr">${a} × ${b} =</span>`,type:"input",answer:a*b};
 }
-function genByPowers(L){
-  const p = L==='easy'?10 : (L==='hard'?pick([100,1000]) : pick([10,100]));
-  const n=rint(2,lv(L,9,99,999));
-  if(Math.random()<lv(L,0.3,0.5,0.5)){
-    return {prompt:`<span class="expr ltr">${fmt(n*p)} : ${fmt(p)} =</span>`,type:"input",answer:n};
-  }
-  return {prompt:`<span class="expr ltr">${fmt(n)} × ${fmt(p)} =</span>`,type:"input",answer:n*p};
+/* ---- shared bits for topics 2-3 ---- */
+const KIDS=["נועה","איתי","מאיה","עומר","תמר","יונתן","שירה","אורי","הילה","נדב"];
+const ZEROS={10:"אפס אחד",100:"שני אפסים",1000:"שלושה אפסים"};
+function signHTML(c){return c==="<"?"&lt;":c===">"?"&gt;":"=";}
+function signChoices(sign){return shuffle(["<",">","="]).map(c=>({html:`<span class="ltr expr">${signHTML(c)}</span>`,correct:c===sign}));}
+// two items with a blank sign box between them, always laid out left-to-right (so "<" / ">" mean what the child sees)
+function cmpRow(left,right,mid){return `<span class="fracbox ltr">${left}<span class="cmp-q">${mid||"⬜"}</span>${right}</span>`;}
+function mulQ(x,y,note){
+  const e=Math.random()<0.5?`${fmt(x)} × ${fmt(y)}`:`${fmt(y)} × ${fmt(x)}`;
+  return {prompt:`<span class="expr ltr">${e} =</span>`,type:"input",answer:x*y,note};
 }
-function genWholeTensHundreds(L){
-  if(L==='easy'){
-    const t=rint(2,9)*10,u=rint(2,9);
-    return {prompt:`<span class="expr ltr">${t} × ${u} =</span>`,type:"input",answer:t*u};
-  }
+
+/* ---- Topic 2: multiplication & division ---- */
+// workbook topic 1: multiply by 10 / 100 / 1,000 (either factor order)
+function genMulPowers(L){
+  const p = L==='easy'?pick([10,100]) : pick([10,100,1000]);
+  const n = L==='easy'?rint(2,9) : (L==='med'?rint(2,99):rint(11,999));
+  return mulQ(n,p,`כפל ב-${fmt(p)} מוסיף ${ZEROS[p]} בסוף המספר: ${fmt(n)} × ${fmt(p)} = ${fmt(n*p)}.`);
+}
+// workbook topic 1: compare products without computing (28 × 10 × 10 ⬜ 1,000 × 28)
+function genCompareProducts(L){
+  const F=[[10,"10"],[100,"100"],[100,"10 × 10"],[1000,"1,000"],[1000,"100 × 10"],[1000,"10 × 10 × 10"]];
+  const pool = L==='easy'?F.slice(0,3):F;
+  const a=rint(lv(L,2,11,11), lv(L,9,99,99));
+  const [v1,s1]=pick(pool), [v2,s2]=pick(pool);
+  let b=a;
+  if(Math.random()<lv(L,0.2,0.35,0.45)){ b=a+pick([-1,1])*rint(1,lv(L,2,9,20)); if(b<2) b=a+rint(1,3); }
+  const x=a*v1, y=b*v2;
+  const sign=x>y?">":x<y?"<":"=";
+  return {
+    prompt:`בלי לחשב — איזה סימן מתאים?<br>${cmpRow(`<span class="expr">${a} × ${s1}</span>`,`<span class="expr">${s2} × ${b}</span>`)}`,
+    type:"mc", choices:signChoices(sign),
+    note:`${a} × ${s1} = ${fmt(x)}, ו-${s2} × ${b} = ${fmt(y)}.`
+  };
+}
+// workbook topic 2: whole tens / hundreds / thousands × a number
+function genMulWhole(L){
   const r=Math.random();
-  if(L==='med'){
-    if(r<0.45){const t=rint(2,9)*10,u=rint(2,9);return {prompt:`<span class="expr ltr">${t} × ${u} =</span>`,type:"input",answer:t*u};}
-    if(r<0.8){const h=rint(2,9)*100,u=rint(2,9);return {prompt:`<span class="expr ltr">${h} × ${u} =</span>`,type:"input",answer:h*u};}
-    const q=pick([rint(2,9)*10,rint(2,9)*100]),dd=rint(2,9);
-    return {prompt:`<span class="expr ltr">${fmt(q*dd)} : ${dd} =</span>`,type:"input",answer:q};
+  if(L==='easy') return mulQ(rint(2,9)*10,rint(2,9));
+  if(L==='med') return r<0.5 ? mulQ(rint(2,9)*10,rint(2,9)) : mulQ(rint(2,9)*100,rint(2,9));
+  if(r<0.35) return mulQ(rint(2,9)*100,rint(2,9));
+  if(r<0.65) return mulQ(rint(2,9)*1000,rint(2,9));
+  return mulQ(rint(2,9)*10,rint(2,9)*10);
+}
+// workbook topic 2: the decomposition method  7 × 80 = 7 × 8 × 10
+function genMulTensMethod(L){
+  let a,b,p;
+  if(L==='easy'){ a=rint(2,9); b=rint(2,9); p=10; }
+  else if(L==='med'){ a=rint(2,9); b=rint(2,9); p=pick([10,100]); }
+  else { a=rint(11,25); b=rint(2,9); p=pick([10,100]); }
+  const big=b*p, ans=a*big;
+  const left = Math.random()<0.5 ? `${a} × ${fmt(big)}` : `${fmt(big)} × ${a}`;
+  const note=`${fmt(big)} = ${b} × ${fmt(p)}, לכן ${left} = ${a} × ${b} × ${fmt(p)} = ${a*b} × ${fmt(p)} = ${fmt(ans)}.`;
+  if(Math.random()<0.5){
+    return {prompt:`פתרו בעזרת פירוק:<br><span class="expr ltr">${left} = ${a} × ${b} × ${fmt(p)} = ?</span>`,type:"input",answer:ans,note};
   }
-  // hard
-  if(r<0.4){const h=rint(2,9)*100,u=rint(2,9);return {prompt:`<span class="expr ltr">${h} × ${u} =</span>`,type:"input",answer:h*u};}
-  if(r<0.7){const t=rint(2,9)*10,u=rint(2,9)*10;return {prompt:`<span class="expr ltr">${t} × ${u} =</span>`,type:"input",answer:t*u};}
-  const q=rint(2,9)*100,dd=rint(2,9);
-  return {prompt:`<span class="expr ltr">${fmt(q*dd)} : ${dd} =</span>`,type:"input",answer:q};
+  return {prompt:`<span class="expr ltr">${left} =</span>`,type:"input",answer:ans,note};
+}
+// workbook topic 2: word problems (money, classes)
+function genWordMul(L){
+  if(Math.random()<0.5){
+    const v=pick(lv(L,[10,20,50],[20,50,100],[50,100,200])), b=rint(2,lv(L,9,12,19));
+    const kid=pick(KIDS);
+    return {prompt:`בקופת החיסכון של ${kid} יש ${b} שטרות של ${v} ₪.<br>כמה שקלים יש בקופה?`,type:"input",answer:b*v,
+      note:`${b} × ${v} = ${fmt(b*v)} ₪.`};
+  }
+  const n=pick(lv(L,[10,20],[10,20,100],[100,200,1000])), c=rint(2,lv(L,4,5,6)), d=rint(2,lv(L,4,5,6));
+  const item=pick(["ספרים","כדורים","שתילים","מחברות"]);
+  return {prompt:`כל כיתה קיבלה ${fmt(n)} ${item}.<br>בשכבה ד׳ יש ${c} כיתות, ובשכבה ה׳ יש ${d} כיתות.<br>כמה ${item} קיבלו שתי השכבות יחד?`,type:"input",answer:n*(c+d),
+    note:`${fmt(n)} × ${c} = ${fmt(n*c)}, ${fmt(n)} × ${d} = ${fmt(n*d)}, ובסך הכול ${fmt(n*c)} + ${fmt(n*d)} = ${fmt(n*(c+d))}.`};
+}
+// workbook topic 3: divide by 10 / 100 / 1,000 (and by 1 on hard)
+function genDivPowers(L){
+  const p = L==='easy'?pick([10,100]) : (L==='med'?pick([10,100,1000]):pick([1,10,100,1000]));
+  const n = L==='easy'?rint(2,99) : (L==='med'?rint(2,999):rint(11,9999));
+  return {prompt:`<span class="expr ltr">${fmt(n*p)} : ${fmt(p)} =</span>`,type:"input",answer:n,
+    note: p===1 ? "חילוק ב-1 לא משנה את המספר." : `חילוק ב-${fmt(p)} מוריד ${ZEROS[p]} מסוף המספר: ${fmt(n*p)} : ${fmt(p)} = ${fmt(n)}.`};
+}
+// workbook topic 3: whole tens/hundreds/thousands ÷ single digit  (600 : 3 → 6 מאות : 3 = 2 מאות)
+function genDivWhole(L){
+  const UN={10:"עשרות",100:"מאות",1000:"אלפים"};
+  const d=rint(2,9);
+  const unit = L==='easy'?pick([10,100]) : (L==='med'?pick([10,100,1000]):pick([100,1000]));
+  const q = L==='hard' ? rint(2,19) : rint(2,9);
+  const total=q*d*unit;
+  return {prompt:`<span class="expr ltr">${fmt(total)} : ${d} =</span>`,type:"input",answer:q*unit,
+    note:`${fmt(total)} = ${q*d} ${UN[unit]}. ${q*d} ${UN[unit]} : ${d} = ${q} ${UN[unit]} = ${fmt(q*unit)}.`};
+}
+// workbook topic 3: find the divisor / the dividend / the missing factor
+function genFindMissing(L){
+  const p=pick(lv(L,[10,100],[10,100,1000],[1,10,100,1000]));
+  const q = L==='easy'?rint(2,9) : (L==='med'?rint(11,99):rint(11,999));
+  const total=q*p;
+  const mode=pick(["divisor","dividend","factor"]);
+  if(mode==="divisor") return {prompt:`מצאו את המחלק:<br><span class="expr ltr">${fmt(total)} : ⬜ = ${fmt(q)}</span>`,type:"input",answer:p,
+    note:`${fmt(total)} : ${fmt(p)} = ${fmt(q)}.`};
+  if(mode==="dividend") return {prompt:`מצאו את המחולק:<br><span class="expr ltr">⬜ : ${fmt(p)} = ${fmt(q)}</span>`,type:"input",answer:total,
+    note:`${fmt(q)} × ${fmt(p)} = ${fmt(total)}, לכן ${fmt(total)} : ${fmt(p)} = ${fmt(q)}.`};
+  return {prompt:`השלימו:<br><span class="expr ltr">${fmt(q)} × ⬜ = ${fmt(total)}</span>`,type:"input",answer:p,
+    note:`${fmt(q)} × ${fmt(p)} = ${fmt(total)}.`};
+}
+// workbook topic 3: "how many thousands are there in 7,000?"
+function genHowMany(L){
+  const units = lv(L,[[10,"עשרות"],[100,"מאות"]],[[10,"עשרות"],[100,"מאות"],[1000,"אלפים"]],[[100,"מאות"],[1000,"אלפים"]]);
+  const [u,name]=pick(units);
+  const k = L==='easy'?rint(2,9) : (L==='med'?rint(2,30):rint(11,99));
+  return {prompt:`כמה ${name} יש ב-<b class="ltr">${fmt(k*u)}</b>?`,type:"input",answer:k,
+    note:`${fmt(k*u)} : ${fmt(u)} = ${k}, כלומר ב-${fmt(k*u)} יש ${k} ${name}.`};
+}
+// workbook topic 3: word problems (shows in a hall, "smaller N times")
+function genWordDiv(L){
+  if(Math.random()<0.5){
+    const seats=pick(lv(L,[100,200,300],[200,300,400,500],[300,400,600,800])), k=rint(2,lv(L,5,7,9));
+    return {prompt:`באולם יש ${fmt(seats)} מקומות, ובכל הצגה נמכרו כל הכרטיסים.<br>בסך הכול צפו בהצגה ${fmt(seats*k)} צופים.<br>כמה פעמים הוצגה ההצגה?`,type:"input",answer:k,
+      note:`${fmt(seats*k)} : ${fmt(seats)} = ${k}.`};
+  }
+  const k=pick([2,3,4,5]), q=rint(1,lv(L,3,5,9))*100, X=q*k;
+  const TIMES={2:"שניים",3:"שלושה",4:"ארבעה",5:"חמישה"};
+  const [a,aDef,b,bDef]=pick([["ורדים","הוורדים","חמניות","החמניות"],["עצי לימון","עצי הלימון","עצי תפוז","עצי התפוז"],["שתילי עגבניות","שתילי העגבניות","שתילי מלפפונים","שתילי המלפפונים"]]);
+  return {prompt:`בגינה שתלו ${fmt(X)} ${a}.<br>מספר ${bDef} קטן פי ${TIMES[k]} ממספר ${aDef}.<br>כמה ${b} שתלו?`,type:"input",answer:q,
+    note:`"קטן פי ${TIMES[k]}" — מחלקים ב-${k}: ${fmt(X)} : ${k} = ${fmt(q)}.`};
 }
 
 /* ---- Topic 3: fractions ---- */
+const FRAC_NAMES={2:["חצי","חצאים",true],3:["שליש","שלישים",true],4:["רבע","רבעים",true],5:["חמישית","חמישיות",false],
+  6:["שישית","שישיות",false],7:["שביעית","שביעיות",false],8:["שמינית","שמיניות",false],9:["תשיעית","תשיעיות",false],10:["עשירית","עשיריות",false]};
+const NUM_M=["","אחד","שני","שלושה","ארבעה","חמישה","שישה","שבעה","שמונה","תשעה"];
+const NUM_F=["","אחת","שתי","שלוש","ארבע","חמש","שש","שבע","שמונה","תשע","עשר"];
+function fracWords(n,d){ const [sg,pl,masc]=FRAC_NAMES[d]; return n===1 ? sg : `${(masc?NUM_M:NUM_F)[n]} ${pl}`; }
+
 function genFractionOfWhole(L){
   const den=rint(2,lv(L,4,6,10));
   const num=rint(1,den-1);
@@ -575,24 +679,100 @@ function genFractionOfWhole(L){
     choices:shuffle(arr).map(x=>{const [p,q]=x.split("/");return {html:fracHTML(p,q),correct:x===correct};})
   };
 }
+// workbook topic 1: numerator / denominator
+function genNumDen(L){
+  const d=rint(2,lv(L,6,8,10)), n=rint(1,d-1);
+  const askNum=Math.random()<0.5;
+  return {prompt:`מה ה<b>${askNum?"מונה":"מכנה"}</b> של השבר שמתאר את החלק הצבוע?<br>${svgFractionBar(n,d)}`,type:"input",answer:askNum?n:d,
+    note:`השבר הוא ${fracHTML(n,d)}. המונה (${n}) סופר את החלקים הצבועים; המכנה (${d}) מציין לכמה חלקים שווים חולק השלם.`};
+}
+// workbook topic 1: the fraction in words ("שלוש חמישיות")
+function genFracWords(L){
+  const d=rint(3,lv(L,5,8,10)), n=rint(1,d-1);
+  const correct=`${n}/${d}`;
+  const cands=new Set();
+  if(n+1<d) cands.add(`${n+1}/${d}`);
+  if(n-1>=1) cands.add(`${n-1}/${d}`);
+  [d-1,d+1,d+2].forEach(dd=>{ if(dd>=3 && dd<=10 && n<dd) cands.add(`${n}/${dd}`); });
+  cands.add(`${d-n}/${d}`);
+  cands.delete(correct);
+  const opts=shuffle([correct,...shuffle([...cands]).slice(0,3)]);
+  const toPair=x=>x.split("/").map(Number);
+  if(Math.random()<0.5){
+    return {prompt:`איך קוראים לשבר?<br><span class="fracbox">${fracHTML(n,d)}</span>`,type:"mc",
+      choices:opts.map(x=>{const [p,q]=toPair(x);return {html:fracWords(p,q),correct:x===correct};}),
+      note:`${fracHTML(n,d)} נקרא "${fracWords(n,d)}", וגם "${NUM_F[n]} חלקי ${NUM_F[d]}".`};
+  }
+  return {prompt:`איזה שבר הוא <b>${fracWords(n,d)}</b>?`,type:"mc",
+    choices:opts.map(x=>{const [p,q]=toPair(x);return {html:fracHTML(p,q),correct:x===correct};}),
+    note:`"${fracWords(n,d)}": המכנה ${d} (לכמה חלקים חולק השלם), המונה ${n} (כמה חלקים לקחנו).`};
+}
+// workbook topics 2+4: compare — same denominator, same numerator, by completion to 1, whole / zero
 function genCompareFractions(L){
-  const mode = L==='easy'?"sameDen":pick(["sameDen","sameNum"]);
-  let n1,d1,n2,d2;
+  const mode=pick(lv(L,["sameDen","sameNum"],["sameDen","sameNum","toOne","toOne","oneZero"],["sameNum","sameDen","toOne","toOne","oneZero"]));
+  let n1,d1,n2,d2,note;
   if(mode==="sameDen"){
     const d=rint(3,lv(L,6,9,12)); d1=d2=d; n1=rint(1,d-1); do{n2=rint(1,d-1);}while(n2===n1);
-  }else{
-    const n=lv(L,1,1,pick([2,3])); n1=n2=n;
-    const dm=lv(L,6,9,12);
+    note="מכנה שווה — ככל שהמונה גדול יותר, השבר גדול יותר.";
+  }else if(mode==="sameNum"){
+    const n=L==='hard'?rint(2,7):(L==='med'?pick([1,1,2,3]):1); n1=n2=n;
+    const dm=lv(L,6,10,12);
     d1=rint(n+1,dm); do{d2=rint(n+1,dm);}while(d2===d1);
+    note="מונה שווה — ככל שהמכנה גדול יותר, כל חלק קטן יותר, ולכן השבר קטן יותר.";
+  }else if(mode==="toOne"){
+    const dm=lv(L,8,10,12);
+    d1=rint(3,dm); do{d2=rint(3,dm);}while(d2===d1);
+    n1=d1-1; n2=d2-1;
+    note=`השלמה ל-1: ל-${fracHTML(n1,d1)} חסר ${fracHTML(1,d1)}, ול-${fracHTML(n2,d2)} חסר ${fracHTML(1,d2)}. לשבר שחסר לו פחות — הוא הגדול יותר.`;
+  }else{
+    const t=rint(0,3);
+    if(t===0){ d1=rint(2,9); do{d2=rint(2,9);}while(d2===d1); n1=d1; n2=d2; note="שבר שהמונה שלו שווה למכנה שווה לשלם (1)."; }
+    else if(t===1){ d1=rint(2,9); do{d2=rint(2,9);}while(d2===d1); n1=0; n2=0; note="שבר שהמונה שלו 0 שווה ל-0."; }
+    else if(t===2){ d1=rint(2,9); n1=d1; d2=rint(3,10); n2=rint(1,d2-1); note=`${fracHTML(n1,d1)} שווה לשלם, ו-${fracHTML(n2,d2)} קטן משלם.`; }
+    else { d1=rint(2,9); n1=0; d2=rint(2,10); n2=rint(1,d2-1); note=`${fracHTML(n1,d1)} שווה ל-0, ו-${fracHTML(n2,d2)} גדול מ-0.`; }
+    if(Math.random()<0.5){ [n1,d1,n2,d2]=[n2,d2,n1,d1]; }
   }
   const v1=n1/d1, v2=n2/d2;
   const sign=v1>v2?">":v1<v2?"<":"=";
-  return {
-    prompt:`איזה סימן מתאים?<br><span class="fracbox">${fracHTML(n1,d1)} <span style="font-size:26px">⬜</span> ${fracHTML(n2,d2)}</span>`,
-    type:"mc",
-    choices:shuffle(["<",">","="]).map(c=>({html:`<span class="ltr expr">${c}</span>`,correct:c===sign})),
-    note: mode==="sameDen" ? "מכנה שווה — ככל שהמונה גדול יותר, השבר גדול יותר." : "מונה שווה — ככל שהמכנה גדול יותר, השבר קטן יותר."
-  };
+  return {prompt:`איזה סימן מתאים?<br>${cmpRow(fracHTML(n1,d1),fracHTML(n2,d2))}`,type:"mc",choices:signChoices(sign),note};
+}
+// workbook topic 2 (Q11): complete the fraction so the comparison is true
+function genFillCompare(L){
+  const n=lv(L,1,rint(1,3),rint(2,5));
+  const sign=pick([">","<"]);
+  let d,correct,pool=[];
+  if(sign===">"){                       // n/d > n/x  ⇔  x > d
+    d=rint(n+3,lv(L,6,8,9));
+    correct=rint(d+1,d+6);
+    for(let x=n+1;x<=d;x++) pool.push(x);
+  }else{                                // n/d < n/x  ⇔  x < d
+    d=rint(n+4,lv(L,8,10,12));
+    correct=rint(n+1,d-1);
+    for(let x=d;x<=d+6;x++) pool.push(x);
+  }
+  const opts=shuffle([correct,...shuffle(pool).slice(0,3)]);
+  return {prompt:`איזה מכנה מתאים במקום ה-⬜?<br>${cmpRow(fracHTML(n,d),fracHTML(n,"⬜"),`<span class="expr">${signHTML(sign)}</span>`)}`,type:"mc",
+    choices:opts.map(x=>({html:String(x),correct:x===correct})),
+    note:`המונים שווים, אז ${sign===">"?"השבר השני צריך להיות קטן יותר — כלומר מכנה גדול מ-":"השבר השני צריך להיות גדול יותר — כלומר מכנה קטן מ-"}${d}. (יש עוד תשובות נכונות — זו האחת שברשימה.)`};
+}
+// workbook topics 4-5: word problems (who read more of the book / whose garden bed is bigger)
+function genFracStory(L){
+  if(L==='easy' || Math.random()<0.5){
+    const dens=shuffle(lv(L,[2,3,4,5,6],[3,4,5,6,8],[4,5,6,7,8,9,10])).slice(0,3);
+    const names=shuffle(KIDS).slice(0,3);
+    const askBig=Math.random()<0.6;
+    const idx=dens.indexOf(askBig?Math.min(...dens):Math.max(...dens));
+    return {prompt:`שלושה ילדים קראו את אותו ספר:<br>${names.map((nm,i)=>`${nm} — ${fracHTML(1,dens[i])} מהספר`).join("<br>")}<br>מי קרא את החלק ה${askBig?"גדול":"קטן"} ביותר?`,type:"mc",
+      choices:names.map((nm,i)=>({html:nm,correct:i===idx})),
+      note: askBig ? "כשהמונה הוא 1 — ככל שהמכנה קטן יותר, החלק גדול יותר." : "כשהמונה הוא 1 — ככל שהמכנה גדול יותר, החלק קטן יותר."};
+  }
+  const dm=lv(L,6,8,10);
+  let d1=rint(3,dm),d2; do{d2=rint(3,dm);}while(d2===d1);
+  const [a,b]=shuffle(KIDS).slice(0,2);
+  const big = d1>d2 ? a : b;
+  return {prompt:`ל${a} ול${b} יש ערוגות זהות.<br>בערוגה של ${a} זרעו ${fracHTML(d1-1,d1)} מהשטח.<br>בערוגה של ${b} זרעו ${fracHTML(d2-1,d2)} מהשטח.<br>באיזו ערוגה זרעו שטח גדול יותר?`,type:"mc",
+    choices:[{html:`בערוגה של ${a}`,correct:big===a},{html:`בערוגה של ${b}`,correct:big===b}],
+    note:`ל-${fracHTML(d1-1,d1)} חסר ${fracHTML(1,d1)} כדי להשלים לשלם, ול-${fracHTML(d2-1,d2)} חסר ${fracHTML(1,d2)}. החלק החסר הקטן יותר — השטח הזרוע גדול יותר.`};
 }
 function genComposeWhole(L){
   const den=rint(2,lv(L,5,8,12));
@@ -820,15 +1000,17 @@ const TOPICS={
       {id:"order",name:"השוואה, סדרות וציר",gens:[genCompare,genSequence,genNumberLine]},
       {id:"addsub",name:"חיבור וחיסור",gens:[genAddSub]}
     ]},
-  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"לוח הכפל, ×/÷ ב-10/100/1000, עשרות ומאות",
+  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"כפל ב-10/100/1,000, בעשרות ומאות שלמות, חילוק ובעיות מילוליות",
     subs:[
       {id:"tt",name:"לוח הכפל",gens:[genTimesTable]},
-      {id:"scale",name:"×/÷ ב-10/100/1000 ועשרות שלמות",gens:[genByPowers,genWholeTensHundreds]}
+      {id:"mul10",name:"כפל ב-10, ב-100 וב-1,000",gens:[genMulPowers,genCompareProducts]},
+      {id:"mulwhole",name:"כפל בעשרות, מאות ואלפים שלמים",gens:[genMulWhole,genMulTensMethod,genWordMul]},
+      {id:"div",name:"חילוק בחד-ספרתי, ב-10, 100 ו-1,000",gens:[genDivPowers,genDivWhole,genFindMissing,genHowMany,genWordDiv]}
     ]},
-  fractions:{title:"שברים",emoji:"🍕",color:"#d97706",desc:"שבר כחלק משלם, השוואה, הרכבת והשלמת השלם",
+  fractions:{title:"שברים",emoji:"🍕",color:"#d97706",desc:"שבר כחלק משלם, מונה ומכנה, השוואה, השלמה ל-1",
     subs:[
-      {id:"part",name:"שבר כחלק משלם",gens:[genFractionOfWhole]},
-      {id:"cmp",name:"השוואת שברים",gens:[genCompareFractions]},
+      {id:"part",name:"שבר כחלק משלם",gens:[genFractionOfWhole,genNumDen,genFracWords]},
+      {id:"cmp",name:"השוואת שברים",gens:[genCompareFractions,genFillCompare,genFracStory]},
       {id:"whole",name:"הרכבת והשלמת השלם",gens:[genComposeWhole,genCompleteToWhole]}
     ]},
   geometry:{title:"גאומטריה",emoji:"📐",color:"#7c3aed",desc:"זוויות, משולשים, אלכסונים, מקבילות ומרובעים",
@@ -1291,6 +1473,7 @@ function runSelfTests(){
           const n=q.choices.filter(c=>c.correct).length;
           if(n!==1){console.error("MC needs exactly 1 correct, got",n,"in",name,L,q);errors++;break;}
           if(q.choices.length<2){console.error("MC <2 choices:",name,L);errors++;break;}
+          if(new Set(q.choices.map(c=>c.html)).size!==q.choices.length){console.error("MC duplicate options:",name,L,q.choices);errors++;break;}
         }else if(q.type==="input"){
           if(!Number.isFinite(Number(q.answer))){console.error("input answer not finite:",name,L,q.answer);errors++;break;}
           if(q.answer<0){console.error("negative answer:",name,L,q.answer);errors++;break;}
@@ -1312,6 +1495,7 @@ function runSelfTests(){
   }
   if(errors===0) console.log("%c✓ self-tests passed ("+allGens.length+" generators × 3 levels + test builder)","color:#1aa85a;font-weight:bold");
   else console.error("✗ self-tests: "+errors+" check(s) failed");
+  return errors;
 }
 
 /* ========================= Boot ========================= */
