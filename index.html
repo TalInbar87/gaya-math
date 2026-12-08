@@ -1017,9 +1017,9 @@ function genDiagonalDraw(L){
   const start=rint(0,n-1);
   return {
     type:"diagonals",
-    prompt:`מתחו את <b>כל</b> האלכסונים מהקודקוד האדום.`,
+    prompt:`מתחו את האלכסון מהקודקוד האדום.`,
     poly:pts, start:start, n:n, drawn:[],
-    note:`מכל קודקוד יוצאים ${n}−3 = ${n-3} אלכסונים.`
+    note:"במרובע יוצא מכל קודקוד אלכסון אחד — אל הקודקוד שמולו. לשני הקודקודים הצמודים מחברות צלעות."
   };
 }
 
@@ -1206,43 +1206,63 @@ function answerInput(inp){
   finish(ok, fmt(Number(state.current.answer)));
 }
 
-/* interactive: draw all diagonals from the marked vertex */
+/* interactive: draw all diagonals from the marked vertex — drag a real line (mouse / finger); tapping a vertex also works */
 function renderDiagonals(q){
   const n=q.n, start=q.start, pts=q.poly, need=n-3;
-  const body=$("qbody"), W=300, H=252;
+  const body=$("qbody"), W=300, H=252, SNAP=34;
+  const f1=v=>v.toFixed(1);
+  const seg=(A,B,col,w,dash)=>`<line x1="${f1(A[0])}" y1="${f1(A[1])}" x2="${f1(B[0])}" y2="${f1(B[1])}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${dash?' stroke-dasharray="7 7"':''}/>`;
+  function say(txt,color){ const fb=$("feedback"); fb.className="feedback"; fb.style.color=color||""; fb.textContent=txt; }
   function paint(){
     let lines="";
-    q.drawn.forEach(j=>{
-      const A=pts[start], B=pts[j];
-      lines+=`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/>`;
-    });
+    q.drawn.forEach(j=>{ lines+=seg(pts[start],pts[j],"#16a34a",4.5); });
     const poly=`<polygon points="${ptsAttr(pts)}" fill="#ede9fe" stroke="#6d28d9" stroke-width="3.5" stroke-linejoin="round"/>`;
     let dots="";
     pts.forEach((p,i)=>{
       const isStart=i===start, done=q.drawn.includes(i);
       const fill=isStart?"#dc2626":(done?"#16a34a":"#6d28d9");
-      const r=isStart?8:6.5;
-      const cur=(state.answered||isStart)?"default":"pointer";
-      dots+=`<circle class="vtx" data-i="${i}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}" fill="${fill}" style="cursor:${cur}"/>`;
+      dots+=`<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${isStart?10:8}" fill="${fill}"/>`
+          +`<circle class="vtx" data-i="${i}" cx="${f1(p[0])}" cy="${f1(p[1])}" r="22" fill="transparent"/>`;
     });
-    body.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img">${poly}${lines}${dots}</svg>
-      <div class="drawhint">ציירת ${q.drawn.length} מתוך ${need} אלכסונים</div>`;
-    if(!state.answered){
-      body.querySelectorAll(".vtx").forEach(el=>{
-        el.addEventListener("click",()=>onVtx(Number(el.getAttribute("data-i"))));
-      });
-    }
+    body.innerHTML=`<svg id="diagSvg" viewBox="0 0 ${W} ${H}" role="img" style="touch-action:none; user-select:none; -webkit-user-select:none; cursor:${state.answered?"default":"crosshair"}">${poly}${lines}<g id="rubber"></g>${dots}</svg>
+      <div class="drawhint">${state.answered?"":"גררו קו מהקודקוד האדום אל קודקוד אחר · "}ציירת ${q.drawn.length} מתוך ${need} ${need===1?"אלכסון":"אלכסונים"}</div>`;
+    if(!state.answered) bind();
   }
-  function onVtx(i){
-    if(state.answered || i===start || q.drawn.includes(i)) return;
-    const adj = (i===(start+1)%n || i===(start-1+n)%n);
-    if(adj){
-      const fb=$("feedback"); fb.className="feedback"; fb.style.color="#d97706";
-      fb.textContent="זו צלע, לא אלכסון 🙂 נסו קודקוד רחוק יותר.";
-      return;
-    }
-    q.drawn.push(i);
-    const fb=$("feedback"); fb.textContent=""; fb.style.color="";
+  function bind(){
+    const svg=$("diagSvg"), rubber=svg.querySelector("#rubber");
+    const toSvg=e=>{ const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const r=pt.matrixTransform(svg.getScreenCTM().inverse()); return [r.x,r.y]; };
+    const nearest=P=>{ let best=-1,bd=1e9; pts.forEach((v,i)=>{ const d=Math.hypot(v[0]-P[0],v[1]-P[1]); if(d<bd){bd=d;best=i;} }); return bd<=SNAP?best:-1; };
+    let from=-1, moved=false;
+    svg.addEventListener("pointerdown",e=>{
+      const i=nearest(toSvg(e)); if(i<0) return;
+      e.preventDefault(); from=i; moved=false;
+      try{ svg.setPointerCapture(e.pointerId); }catch(_){}
+    });
+    svg.addEventListener("pointermove",e=>{
+      if(from<0) return; e.preventDefault(); moved=true;
+      const P=toSvg(e), j=nearest(P), end = (j>=0 && j!==from) ? pts[j] : P;
+      rubber.innerHTML=seg(pts[from],end,"#2563eb",4,true);
+    });
+    const up=e=>{
+      if(from<0) return;
+      const P=toSvg(e), j=nearest(P), a=from; from=-1; rubber.innerHTML="";
+      if(!moved || j<0 || j===a){
+        if(!moved && a!==start) tryPair(start,a);          // tap on a vertex = connect it to the red one
+        else if(moved) say("הקו צריך להסתיים בדיוק על קודקוד 🙂","#d97706");
+        return;
+      }
+      tryPair(a,j);
+    };
+    svg.addEventListener("pointerup",up);
+    svg.addEventListener("pointercancel",()=>{ from=-1; rubber.innerHTML=""; });
+  }
+  function tryPair(a,b){
+    if(state.answered) return;
+    if(a!==start && b!==start){ say("מתחילים מהקודקוד האדום 🔴","#d97706"); return; }
+    const i = a===start ? b : a;
+    if(q.drawn.includes(i)){ say("את האלכסון הזה כבר מתחתם ✔️","#6b7280"); return; }
+    if(i===(start+1)%n || i===(start-1+n)%n){ say("זו צלע, לא אלכסון 🙂 נסו קודקוד שלא צמוד לאדום.","#d97706"); return; }
+    q.drawn.push(i); say("");
     const complete=(q.drawn.length===need);
     if(complete) state.answered=true;
     paint();
