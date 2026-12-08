@@ -16,6 +16,11 @@
 - כל הלוגיקה (מחוללי שאלות + בדיקת תשובות) בפונקציות טהורות כדי שיהיה ניתן לבדיקה.
 - יש בדיקת שפיות מובנית ב-console (ראו `learning.md`).
 
+## Git (בפרויקט הזה בלבד)
+- **push ישיר ל-`main` מאושר מראש** לכל שינוי — בלי branch, בלי PR, ובלי לסמן את הכלל כל פעם (אישור עומד מ-2026-12-08). זה גובר על workflow ה-branch+PR הגלובלי, **רק ברפו הזה**.
+- לקמט תמיד כ-`Tal Inbar <tal.inbar35@gmail.com>`. git רץ דרך ה-Terminal (ה-sandbox של Bash חוסם יצירת `.git`; פקודות Terminal ב-ASCII).
+- אחרי push: לוודא שה-Pages build עלה (`gh api repos/TalInbar87/gaya-math/pages/builds/latest`).
+
 ## קבצים
 - `index.html` — כל האפליקציה (HTML + CSS + JS בקובץ אחד).
 - `learning.md` — רפרנס טכני: מבנה, מחוללים, גוצ׳ות.
