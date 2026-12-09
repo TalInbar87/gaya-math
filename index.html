@@ -1535,12 +1535,13 @@ function saveStats(ok){
 function fracSpeech(n,d){
   const N=Number(n), D=Number(d);
   if(n==="?" && FRAC_NAMES[D]) return "כמה "+FRAC_NAMES[D][1];
-  if(N>=1 && N<=9 && FRAC_NAMES[D] && N<D) return fracWords(N,D);
+  if(N>=1 && N<=9 && FRAC_NAMES[D] && N<=D) return fracWords(N,D);
   if(N===D && N>0) return "שלם";
   return (n==="?"?"כמה":n)+" חלקי "+(d==="?"?"כמה":d);
 }
 // Convert a question's HTML (prompt or one answer choice) into clean Hebrew-readable text.
-function questionSpeechText(promptHTML){
+// Punctuation matters: "." = clear pause, "," = short pause, "?" = question tone. Never leave a lone "." or ":".
+function questionSpeechText(promptHTML, isChoice){
   const div=document.createElement("div");
   div.innerHTML=promptHTML||"";
   div.querySelectorAll(".tsec").forEach(x=>x.remove());                 // test-mode header isn't read
@@ -1551,92 +1552,115 @@ function questionSpeechText(promptHTML){
     f.replaceWith(document.createTextNode(" "+fracSpeech(num,den)+" "));
   });
   div.querySelectorAll(".seq .sep").forEach(x=>x.replaceWith(document.createTextNode(", ")));
-  div.querySelectorAll(".seq .blank").forEach(x=>x.replaceWith(document.createTextNode(" ומה המספר הבא? ")));
+  div.querySelectorAll(".seq .blank").forEach(x=>x.replaceWith(document.createTextNode(". ומה המספר הבא? ")));
   div.querySelectorAll("svg").forEach(s=>s.remove()); // visuals aren't spoken
-  let t=div.textContent||"";
-  t=t.replace(/,(?=\d{3}\b)/g,"")   // remove thousands separators
-     .replace(/[—–]/g," , ")        // dashes -> pause
+  let t=(div.textContent||"").trim();
+  // a choice that is only a sign
+  if(isChoice){
+    if(t==="<") return "סימן קטן";
+    if(t===">") return "סימן גדול";
+    if(t==="=") return "סימן שווה";
+  }
+  t=t.replace(/,(?=\d{3}\b)/g,"")      // thousands separators: "51,046" -> "51046"
+     .replace(/\s*\(([^)]*)\)/g,", $1,")  // "(המכנה הוא 4)" -> ", המכנה הוא 4,"
+     .replace(/[—–]/g,", ")            // dashes -> short pause
+     .replace(/…/g,". ")
+     .replace(/־/g," ")                // maqaf in "שווה־שוקיים"
      .replace(/×/g," כפול ")
      .replace(/÷/g," חלקי ")
-     .replace(/\s:\s/g," חלקי ")    // " : " as division
+     .replace(/\s:\s/g," חלקי ")       // " : " is division
      .replace(/(\d{1,2}):00\b/g,"$1")  // clock "5:00" -> "5"
-     .replace(/:/g," ")
-     .replace(/(^|\s)([בלוהמכש])-(?=\S)/g,"$1$2")   // "ב-180", "ו-7", "ה-⬜" — a prefix hyphen, not minus
+     .replace(/:\s*\.\s*/g,": ")        // ":" right before a line break
+     .replace(/(^|\s)([בלוהמכש])[:-]\s*(?=\d)/g,"$1$2-")   // "שווה ל: 30000" -> "שווה ל-30000"
+     .replace(/:\s*/g,". ")            // "כתבו בספרות:" -> pause before the exercise
+     .replace(/(^|\s)([בלוהמכש])-\s+(?=[א-ת])/g,"$1$2")  // "ל- חמש" -> "לחמש"
      .replace(/\+/g," ועוד ")
      .replace(/−|\s-\s/g," פחות ")
-     .replace(/=/g," שווה ")
-     .replace(/>/g," גדול מ ")
-     .replace(/</g," קטן מ ")
-     .replace(/°/g," מעלות ")
-     .replace(/ס[״"]מ/g," סנטימטר ")
+     .replace(/>/g," גדול מן ")
+     .replace(/</g," קטן מן ")
+     .replace(/°/g," מעלות")
+     .replace(/ס[״"]מ/g," סנטימטר")
+     .replace(/(^|\s)([בלוהמכש])-?\s*(⬜|_{2,})/g,"$1$2משבצת")  // "ה-⬜" -> "המשבצת"
      .replace(/⬜|_{2,}/g," משבצת ")
-     .replace(/(^|\s)([בלוהמכש])\s+משבצת/g,"$1$2משבצת")
-     .replace(/₪/g," שקל ")
+     .replace(/₪/g," שקלים")
      .replace(/∟/g," ")
      .replace(/[✓✔️❌✅🔥💪😊🎯📐➗✖️🔢🍕]/gu," ")
-     .replace(/([?!])\s*\.(?=\s|$)/g,"$1 ")   // "?." / "!." -> drop the orphan period
-     .replace(/\s+\.(?=\s|$)/g," ")           // dangling/isolated "." (e.g. after a removed <svg>) read as "dot"
-     .replace(/\.{2,}/g,". ")
+     .replace(/=\s*\?/g," שווה כמה?")    // "… = ?"
+     .replace(/=\s*$/g," שווה כמה?")      // exercise ending with "="
+     .replace(/=/g," שווה ");
+  // tidy punctuation so the voice pauses in the right places and never reads a symbol
+  t=t.replace(/\s+([.,?!])/g,"$1")          // no space before punctuation
+     .replace(/([?!])[.,]+/g,"$1")           // "?." -> "?"
+     .replace(/,\s*\./g,".").replace(/\.\s*,/g,".")
+     .replace(/,{2,}/g,",").replace(/\.{2,}/g,".")
+     .replace(/([.,?!])(?=[^\s\d])/g,"$1 ")  // space after punctuation
      .replace(/\s+/g," ")
-     .replace(/^[.,\s]+|[.,\s]+$/g,"")
+     .replace(/^[.,\s]+|[,\s]+$/g,"")
      .trim();
+  if(t && !isChoice && !/[.?!]$/.test(t)) t+=".";
   return t;
 }
 // Whole question for reading: the prompt, then the answer options (when they have words, not only drawings).
 function fullSpeechText(q, promptHTML){
   let t=questionSpeechText(promptHTML);
   if(q && q.type==="mc" && q.choices){
-    const opts=q.choices.map(c=>questionSpeechText(c.html)).filter(x=>x);
-    if(opts.length===q.choices.length) t+=(/[?!…]$/.test(t)?" ":". ")+"האפשרויות: "+opts.join(". או: ")+".";
+    const opts=q.choices.map(c=>questionSpeechText(c.html,true)).filter(x=>x);
+    if(opts.length===q.choices.length){
+      const last=opts.pop();
+      t+=" האפשרויות הן. "+opts.map(o=>o+".").join(" ")+" או, "+last+".";
+    }
   }
-  return t;
+  return t.replace(/\.\./g,".");
 }
 let VOICES=[];
 function loadVoices(){ try{ VOICES=window.speechSynthesis.getVoices()||[]; }catch(e){ VOICES=[]; } }
+function heVoices(){ return VOICES.filter(v=>/^(he|iw)([-_]|$)/i.test(v.lang||"") || /hebrew|carmit|עברית/i.test(v.name||"")); }
 function pickHeVoice(){
-  const he=VOICES.filter(v=>/^(he|iw)([-_]|$)/i.test(v.lang||"") || /hebrew|carmit|עברית/i.test(v.name||""));
-  // prefer a better-quality voice when the device has one
+  const he=heVoices();
   return he.find(v=>/enhanced|premium|google|natural/i.test(v.name||"")) || he[0] || null;
 }
+// iPhone / iPad (iPadOS reports itself as Mac, so also check touch)
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+const SPEECH_RATE=IS_IOS?0.42:0.78;   // iOS's 0.5 is "normal", desktop's 1 is "normal"
 let __utter=null;     // keep a reference so iOS doesn't GC the utterance mid-speech
-let __ttsTimer=null, __speakBtn=null, __audioUnlocked=false;
+let __ttsTimer=null, __speechPrimed=false;
+const TTS_LOG=[];
+function ttsLog(m){ TTS_LOG.push(new Date().toLocaleTimeString()+" "+m); if(TTS_LOG.length>40) TTS_LOG.shift(); renderTtsDebug(); }
 function ttsStatus(msg){
   const el=$("ttsStatus"); if(!el) return;
   el.textContent=msg; el.classList.remove("hidden");
-  clearTimeout(__ttsTimer); __ttsTimer=setTimeout(()=>el.classList.add("hidden"), 5000);
-}
-// iPhone: speech is silenced by the ring/silent switch unless the page's audio session is "playback".
-// Inside the first tap we switch the session (Safari 17+) and play a tiny silent sound (older iOS).
-function unlockAudio(){
-  if(__audioUnlocked) return; __audioUnlocked=true;
-  try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
-  try{
-    const a=new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
-    a.volume=0; const p=a.play(); if(p&&p.catch) p.catch(()=>{});
-  }catch(e){}
+  clearTimeout(__ttsTimer); __ttsTimer=setTimeout(()=>el.classList.add("hidden"), 6000);
 }
 function setSpeaking(btn,on){ document.querySelectorAll(".speak-btn").forEach(b=>b.classList.remove("speaking")); if(on&&btn) btn.classList.add("speaking"); }
 function speak(text, btn){
-  if(!("speechSynthesis" in window)){ ttsStatus("המכשיר הזה לא תומך בהקראה 🙁"); return; }
+  if(!("speechSynthesis" in window)){ ttsStatus("הדפדפן הזה לא תומך בהקראה 🙁 נסו לפתוח ב-Safari"); ttsLog("no speechSynthesis"); return; }
   if(!text) return;
   const synth=window.speechSynthesis;
   try{
-    unlockAudio();
-    if(synth.speaking || synth.pending){ try{ synth.cancel(); }catch(e){} } // skip cancel when idle (iOS swallows the next speak)
+    if(synth.speaking || synth.pending){ synth.cancel(); ttsLog("cancel previous"); }
     if(!VOICES.length) loadVoices();
+    // iOS: the very first speak() of the page must happen inside a tap — prime the engine with a tiny utterance.
+    if(IS_IOS && !__speechPrimed){ __speechPrimed=true;
+      try{ if(navigator.audioSession){ navigator.audioSession.type="playback"; ttsLog("audioSession=playback"); } }catch(e){}   // play even when the silent switch is on
+      try{ const w=new SpeechSynthesisUtterance(" "); w.volume=0; w.lang="he-IL"; synth.speak(w); ttsLog("primed"); }catch(e){} }
     const u=new SpeechSynthesisUtterance(text);
-    __utter=u; __speakBtn=btn;
-    u.lang="he-IL"; u.rate=0.9; u.pitch=1;
-    const v=pickHeVoice(); if(v){ u.voice=v; u.lang=v.lang||"he-IL"; }
+    __utter=u;
+    u.lang="he-IL"; u.rate=SPEECH_RATE; u.pitch=1; u.volume=1;
+    // On iOS let the system pick its own Hebrew voice (assigning a voice object is what fails there).
+    const v=IS_IOS?null:pickHeVoice(); if(v){ u.voice=v; u.lang=v.lang||"he-IL"; }
     let started=false;
-    u.onstart=()=>{ started=true; setSpeaking(btn,true); };
-    u.onend=()=>{ if(__utter===u) setSpeaking(null,false); };
-    u.onerror=(e)=>{ if(__utter===u) setSpeaking(null,false); if(e && e.error!=="interrupted" && e.error!=="canceled") ttsStatus("ההקראה לא הצליחה — נסו שוב 🔊"); };
-    // iOS/Safari REQUIRE speak() synchronously inside the tap handler — no setTimeout, or it's silently muted.
-    synth.speak(u);
-    try{ synth.resume(); }catch(e){}
-    setTimeout(()=>{ if(!started && !synth.speaking && __utter===u) ttsStatus(v?"לא שומעים? הגבירו את הווליום 🔊":"לא נמצא קול בעברית במכשיר — אפשר להוסיף בהגדרות ← נגישות ← תוכן מוקרא ← קולות"); }, 1500);
-  }catch(e){ ttsStatus("ההקראה לא הצליחה — נסו שוב 🔊"); }
+    u.onstart=()=>{ started=true; setSpeaking(btn,true); ttsLog("start"); };
+    u.onend=()=>{ if(__utter===u) setSpeaking(null,false); ttsLog("end"); };
+    u.onerror=(e)=>{ if(__utter===u) setSpeaking(null,false); const er=(e&&e.error)||"?"; ttsLog("error: "+er); if(er!=="interrupted" && er!=="canceled") ttsStatus("ההקראה לא הצליחה ("+er+") — נסו שוב 🔊"); };
+    synth.speak(u);   // must stay synchronous inside the tap handler (iOS)
+    if(synth.paused) synth.resume();
+    ttsLog("speak: voice="+(v?v.name:"system")+" rate="+SPEECH_RATE+" heVoices="+heVoices().length);
+    setTimeout(()=>{ if(!started && !synth.speaking && __utter===u){
+      ttsLog("did not start");
+      ttsStatus(IS_IOS ? (heVoices().length ? "לא שומעים? בדקו ווליום, ושהמתג בצד האייפון לא על שקט 🔔" : "באייפון חסר קול בעברית: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית")
+                       : "לא שומעים? בדקו את הווליום 🔊");
+    }}, 1800);
+  }catch(e){ ttsLog("exception: "+(e&&e.message)); ttsStatus("ההקראה לא הצליחה — נסו שוב 🔊"); }
 }
 function stopSpeech(){ try{ if(window.speechSynthesis && (speechSynthesis.speaking||speechSynthesis.pending)) speechSynthesis.cancel(); }catch(e){} setSpeaking(null,false); }
 // Button: tap = read, tap again while reading = stop.
@@ -1649,6 +1673,14 @@ function autoReadOn(){ try{ return localStorage.getItem("gaya-math-autoread")===
 function renderAutoReadBtn(){ const b=$("autoReadBtn"); if(!b) return; const on=autoReadOn(); b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false"); b.textContent=on?"🔊 הקראה אוטומטית: פועלת":"🔈 הקראה אוטומטית"; }
 function toggleAutoRead(){ const on=!autoReadOn(); try{ localStorage.setItem("gaya-math-autoread",on?"1":"0"); }catch(e){} renderAutoReadBtn(); if(on) speakFromEl("qprompt",$("speakBtn"),state.current); else stopSpeech(); }
 function maybeAutoRead(promptId, btnId, q){ if(autoReadOn() && q) speak(fullSpeechText(q,$(promptId).innerHTML), $(btnId)); }
+// Diagnostics: open the site with ?tts=debug to see what the device's speech engine does.
+function renderTtsDebug(){
+  if(!/[?&]tts=debug/.test(location.search)) return;
+  let el=$("ttsDebug");
+  if(!el){ el=document.createElement("div"); el.id="ttsDebug"; el.style.cssText="position:fixed;bottom:0;left:0;right:0;max-height:40vh;overflow:auto;background:#111;color:#0f0;font:12px monospace;direction:ltr;text-align:left;padding:8px;z-index:99999;white-space:pre-wrap"; document.body.appendChild(el); }
+  const he=heVoices().map(v=>v.name+" ("+v.lang+(v.localService?"":", online")+")").join(", ")||"NONE";
+  el.textContent="iOS="+IS_IOS+" | speechSynthesis="+("speechSynthesis" in window)+" | voices="+VOICES.length+" | Hebrew: "+he+"\n"+navigator.userAgent+"\n"+TTS_LOG.join("\n");
+}
 
 /* ========================= Test mode ========================= */
 function openTestDialog(){ $("testDialog").classList.remove("hidden"); }
@@ -1860,7 +1892,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("speakBtn").onclick=()=>speakFromEl("qprompt",$("speakBtn"),state.current);
   $("tSpeakBtn").onclick=()=>speakFromEl("tPrompt",$("tSpeakBtn"),state.test&&state.test.questions[state.test.idx]);
   $("autoReadBtn").onclick=toggleAutoRead; renderAutoReadBtn();
-  loadVoices(); try{ window.speechSynthesis.onvoiceschanged=loadVoices; }catch(e){}
+  loadVoices(); try{ window.speechSynthesis.onvoiceschanged=()=>{ loadVoices(); renderTtsDebug(); }; }catch(e){}
+  renderTtsDebug();
   runSelfTests();
 });
 </script>
