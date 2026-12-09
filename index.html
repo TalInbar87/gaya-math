@@ -1600,6 +1600,25 @@ function questionSpeechText(promptHTML, isChoice){
   if(t && !isChoice && !/[.?!]$/.test(t)) t+=".";
   return t;
 }
+// Pronunciation: Hebrew without vowels is ambiguous ("שווה" = shaveh "equals", but the voice says shava).
+// Spoken text only: add niqqud to words the voice gets wrong. Longer phrases first.
+const PRON=[
+  ["שווה צלעות","שְׁוֵה צלעות"],
+  ["שווה שוקיים","שְׁוֵה שוֹקַיִים"],
+  ["שווה","שָׁוֶה"],
+  ["המונה","הַמּוֹנֶה"],
+  ["המכנה","הַמְּכַנֶּה"],
+  ["החסר","הֶחָסֵר"],
+  ["מונה","מוֹנֶה"],
+  ["מכנה","מְכַנֶּה"],
+  ["קהה","קֵהָה"],
+  ["חדה","חַדָּה"],
+  ["חסר","חָסֵר"],
+];
+function fixPronunciation(t){
+  PRON.forEach(([w,r])=>{ t=t.replace(new RegExp("(^|[\\s,.?!])"+w+"(?=$|[\\s,.?!])","g"),"$1"+r); });
+  return t;
+}
 // Whole question for reading: the prompt, then the answer options (when they have words, not only drawings).
 function fullSpeechText(q, promptHTML){
   let t=questionSpeechText(promptHTML);
@@ -1610,7 +1629,7 @@ function fullSpeechText(q, promptHTML){
       t+=" האפשרויות הן. "+opts.map(o=>o+".").join(" ")+" או, "+last+".";
     }
   }
-  return t.replace(/\.\./g,".");
+  return fixPronunciation(t.replace(/\.\./g,"."));
 }
 let VOICES=[];
 function loadVoices(){ try{ VOICES=window.speechSynthesis.getVoices()||[]; }catch(e){ VOICES=[]; } }
@@ -1706,6 +1725,14 @@ function maybeAutoRead(promptId, btnId, q){ if(autoReadOn() && q) speak(fullSpee
 // Diagnostics: open the site with ?tts=debug to see what the device's speech engine does.
 function renderTtsDebug(){
   if(!/[?&]tts=debug/.test(location.search)) return;
+  if(!$("ttsTry")){   // try-out box: type any Hebrew (with or without niqqud) and hear it
+    const b=document.createElement("div"); b.id="ttsTry";
+    b.style.cssText="position:fixed;top:0;left:0;right:0;background:#111;padding:8px;z-index:99999;display:flex;gap:6px;direction:rtl";
+    b.innerHTML='<input id="ttsTryIn" style="flex:1;font-size:18px;padding:6px" value="5 ועוד 3 שווה 8"><button id="ttsTryRaw" style="font-size:15px">🔊 כמו שכתוב</button><button id="ttsTryFix" style="font-size:15px">🔊 עם תיקונים</button>';
+    document.body.appendChild(b);
+    $("ttsTryRaw").onclick=()=>speak($("ttsTryIn").value,null);
+    $("ttsTryFix").onclick=()=>speak(fixPronunciation($("ttsTryIn").value),null);
+  }
   let el=$("ttsDebug");
   if(!el){ el=document.createElement("div"); el.id="ttsDebug"; el.style.cssText="position:fixed;bottom:0;left:0;right:0;max-height:40vh;overflow:auto;background:#111;color:#0f0;font:12px monospace;direction:ltr;text-align:left;padding:8px;z-index:99999;white-space:pre-wrap"; document.body.appendChild(el); }
   const he=heVoices().map(v=>v.name+" ("+v.lang+(v.localService?"":", online")+", "+voiceScore(v)+")").join(", ")||"NONE";
