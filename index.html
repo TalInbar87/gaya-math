@@ -110,6 +110,7 @@
     display:flex; align-items:center; justify-content:center; color:var(--ink);
   }
   .choice .choice-svg{width:150px; height:110px; max-width:100%; flex:0 0 auto; margin:0 auto;}
+  .tsec{font-size:14px; font-weight:800; margin-bottom:10px; opacity:.9;}
   .choice:hover{border-color:#c3c9f6; background:#fff;}
   .choice:active{transform:scale(.97);}
   .choice.correct{background:var(--good-bg); border-color:var(--good); color:var(--good);}
@@ -251,7 +252,7 @@
   <div class="modal-overlay hidden" id="testDialog">
     <div class="modal">
       <h3>📝 מצב מבחן</h3>
-      <p>במצב מבחן תקבלו 5 שאלות מכל נושא (סה״כ 20 שאלות) בדרגת קושי עולה.<br>משך הזמן: 45 דקות.</p>
+      <p>במצב מבחן תקבלו 5 שאלות מכל נושא (סה״כ 20 שאלות) — נושא אחרי נושא, ובכל נושא דרגת הקושי עולה (קל → קשה).<br>משך הזמן: 45 דקות.</p>
       <div class="modal-actions">
         <button class="btn btn-primary" id="testStart">בואו נתחיל! 🚀</button>
         <button class="btn btn-ghost" id="testCancel">ביטול</button>
@@ -1582,13 +1583,13 @@ function openTestDialog(){ $("testDialog").classList.remove("hidden"); }
 function closeTestDialog(){ $("testDialog").classList.add("hidden"); }
 function showOnly(id){ ["home","exercise","test","results"].forEach(s=>$(s).classList.toggle("hidden", s!==id)); }
 
-// 20 questions: 5 per topic, difficulty rising across rounds. Interactive diagonals excluded.
+// 20 questions grouped by topic (5 each); inside every topic the difficulty rises easy → hard. Interactive diagonals excluded.
 function buildTest(){
   const topicOrder=["numbers","multdiv","fractions","geometry"];
   const roundLevels=["easy","easy","med","med","hard"];
   const qs=[], seen=new Set();
-  roundLevels.forEach(lvl=>{
-    topicOrder.forEach(tk=>{
+  topicOrder.forEach(tk=>{
+    roundLevels.forEach(lvl=>{
       const gens=TOPICS[tk].subs.flatMap(s=>s.gens).filter(g=>g!==genDiagonalDraw);
       const q=freshQuestion(gens,lvl,seen,x=>x.type==="diagonals");
       q._topic=tk; q._level=lvl; qs.push(q);
@@ -1623,7 +1624,9 @@ function renderTestQuestion(){
   $("tIdx").textContent=t.idx+1;
   $("tTotal").textContent=t.questions.length;
   $("tBar").style.width=(t.idx/t.questions.length*100)+"%";
-  $("tPrompt").innerHTML=q.prompt;
+  const tp=TOPICS[q._topic], inTopic=t.questions.slice(0,t.idx+1).filter(x=>x._topic===q._topic).length;
+  const lvName={easy:"קל 😊",med:"בינוני 💪",hard:"קשה 🔥"}[q._level];
+  $("tPrompt").innerHTML=`<div class="tsec" style="color:${tp.color}">${tp.emoji} ${tp.title} · שאלה ${inTopic} מתוך 5 · ${lvName}</div>`+q.prompt;
   $("tNext").innerHTML="";
   const body=$("tBody");
   if(q.type==="mc"){
@@ -1734,6 +1737,8 @@ function runSelfTests(){
   for(let r=0;r<12;r++){
     const tq=buildTest();
     if(tq.length!==20){console.error("buildTest length",tq.length);errors++;break;}
+    const ord=["numbers","multdiv","fractions","geometry"], lvls=["easy","easy","med","med","hard"];
+    if(tq.some((q,i)=>q._topic!==ord[Math.floor(i/5)] || q._level!==lvls[i%5])){console.error("buildTest order: must be grouped by topic, rising inside each");errors++;break;}
     if(new Set(tq.map(qKey)).size!==20){console.error("buildTest has a repeated question");errors++;break;}
     const cnt={};
     tq.forEach(q=>{ cnt[q._topic]=(cnt[q._topic]||0)+1; if(q.type==="diagonals"){console.error("test contains interactive diagonals");errors++;} });
