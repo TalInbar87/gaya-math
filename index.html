@@ -310,26 +310,46 @@ function svgFractionBar(num,den,shadeColor){
   return `<svg viewBox="0 0 ${W} ${H}" role="img">${parts}</svg>`;
 }
 
-function svgAngle(deg){
-  // auto-fitting: vertex at origin, ray1 along +x, ray2 at angle deg (opening upward).
-  const W=260,H=180,L=110,r=40,pad=22;
-  const rad=deg*Math.PI/180;
-  const p1=[L,0], p2=[L*Math.cos(rad),-L*Math.sin(rad)];
-  const xs=[0,p1[0],p2[0]], ys=[0,p1[1],p2[1],-r-6,6];
+function svgAngle(deg,opts){
+  // vertex at origin; ray1 at direction `rot`, ray2 at rot+deg (counter-clockwise). Auto-fit into the box.
+  opts=opts||{};
+  const W=opts.W||260, H=opts.H||180, pad=opts.pad||22;
+  const rot=(opts.rot!==undefined?opts.rot:0)*Math.PI/180, rad=deg*Math.PI/180;
+  const L1=opts.L1||110, L2=opts.L2||110, r=Math.min(L1,L2)*0.36;
+  const dir=t=>[Math.cos(t),-Math.sin(t)];
+  const d1=dir(rot), d2=dir(rot+rad);
+  const p1=[d1[0]*L1,d1[1]*L1], p2=[d2[0]*L2,d2[1]*L2];
+  const arc=[]; for(let i=0;i<=24;i++){ const d=dir(rot+rad*i/24); arc.push([d[0]*r,d[1]*r]); }
+  const all=[[0,0],p1,p2,...arc];
+  const xs=all.map(p=>p[0]), ys=all.map(p=>p[1]);
   const minX=Math.min(...xs), maxX=Math.max(...xs), minY=Math.min(...ys), maxY=Math.max(...ys);
   const bw=Math.max(1,maxX-minX), bh=Math.max(1,maxY-minY);
   const s=Math.min((W-2*pad)/bw,(H-2*pad)/bh);
   const ox=(W-bw*s)/2-minX*s, oy=(H-bh*s)/2-minY*s;
-  const TX=x=>(ox+x*s).toFixed(1), TY=y=>(oy+y*s).toFixed(1);
-  const A=[r,0], B=[r*Math.cos(rad),-r*Math.sin(rad)];
-  const large=deg>180?1:0, rs=(r*s).toFixed(1);
-  const rightMark = deg===90
-    ? `<path d="M ${TX(r)} ${TY(0)} L ${TX(r)} ${TY(-r)} L ${TX(0)} ${TY(-r)}" fill="none" stroke="#e8851a" stroke-width="3"/>`
-    : `<path d="M ${TX(A[0])} ${TY(A[1])} A ${rs} ${rs} 0 ${large} 0 ${TX(B[0])} ${TY(B[1])}" fill="none" stroke="#e8851a" stroke-width="3"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img">
-    <line x1="${TX(0)}" y1="${TY(0)}" x2="${TX(p1[0])}" y2="${TY(p1[1])}" stroke="#1f2a44" stroke-width="4" stroke-linecap="round"/>
-    <line x1="${TX(0)}" y1="${TY(0)}" x2="${TX(p2[0])}" y2="${TY(p2[1])}" stroke="#1f2a44" stroke-width="4" stroke-linecap="round"/>
-    ${rightMark}<circle cx="${TX(0)}" cy="${TY(0)}" r="4" fill="#1f2a44"/></svg>`;
+  const T=p=>`${(ox+p[0]*s).toFixed(1)} ${(oy+p[1]*s).toFixed(1)}`;
+  const sw=opts.small?3.5:4;
+  let mark;
+  if(deg===90){ const q=r*0.8, a1=[d1[0]*q,d1[1]*q], b1=[d2[0]*q,d2[1]*q], c1=[a1[0]+b1[0],a1[1]+b1[1]];
+    mark=`<path d="M ${T(a1)} L ${T(c1)} L ${T(b1)}" fill="none" stroke="#e8851a" stroke-width="3"/>`; }
+  else mark=`<path d="M ${arc.map(T).join(" L ")}" fill="none" stroke="#e8851a" stroke-width="3"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img"${opts.small?' style="max-height:110px;margin:0 auto"':''}>
+    <line x1="${T([0,0]).split(" ")[0]}" y1="${T([0,0]).split(" ")[1]}" x2="${T(p1).split(" ")[0]}" y2="${T(p1).split(" ")[1]}" stroke="#1f2a44" stroke-width="${sw}" stroke-linecap="round"/>
+    <line x1="${T([0,0]).split(" ")[0]}" y1="${T([0,0]).split(" ")[1]}" x2="${T(p2).split(" ")[0]}" y2="${T(p2).split(" ")[1]}" stroke="#1f2a44" stroke-width="${sw}" stroke-linecap="round"/>
+    ${mark}<circle cx="${T([0,0]).split(" ")[0]}" cy="${T([0,0]).split(" ")[1]}" r="4" fill="#1f2a44"/></svg>`;
+}
+// a random look for an angle: any rotation, different ray lengths
+function angleLook(){ return {rot:rint(0,359), L1:rint(80,130), L2:rint(80,130)}; }
+// analog clock at h:00 (hands make the angle)
+function svgClock(h){
+  const C=90, R=74, W=180;
+  let ticks=""; for(let i=1;i<=12;i++){ const t=(i*30-90)*Math.PI/180;
+    ticks+=`<text x="${(C+Math.cos(t)*(R-14)).toFixed(1)}" y="${(C+Math.sin(t)*(R-14)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#64748b">${i}</text>`; }
+  const hT=((h%12)*30-90)*Math.PI/180, mT=-90*Math.PI/180;
+  return `<svg viewBox="0 0 ${W} ${W}" role="img" style="max-height:200px">
+    <circle cx="${C}" cy="${C}" r="${R}" fill="#fff" stroke="#1f2a44" stroke-width="4"/>${ticks}
+    <line x1="${C}" y1="${C}" x2="${(C+Math.cos(mT)*(R-22)).toFixed(1)}" y2="${(C+Math.sin(mT)*(R-22)).toFixed(1)}" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+    <line x1="${C}" y1="${C}" x2="${(C+Math.cos(hT)*(R-34)).toFixed(1)}" y2="${(C+Math.sin(hT)*(R-34)).toFixed(1)}" stroke="#dc2626" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="${C}" cy="${C}" r="5" fill="#1f2a44"/></svg>`;
 }
 
 function triangleFromSides(a,b,c){
@@ -391,15 +411,15 @@ function svgTriangle(a,b,c,opts){
   return `<svg viewBox="0 0 ${W} ${H}" role="img">${poly}${labels}</svg>`;
 }
 
-function svgLines(relation){
-  const W=260,H=180;
+function svgLines(relation,rot){
+  const W=260,H=180; rot=rot||0;
   let a,b;
   if(relation==='parallel'){a="M30 60 L230 60"; b="M30 120 L230 120";}
   else if(relation==='perp'){a="M130 20 L130 160"; b="M30 90 L230 90";}
   else {a="M40 150 L220 40"; b="M40 60 L220 150";}
-  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+  return `<svg viewBox="0 0 ${W} ${H}" role="img"><g transform="rotate(${rot} 130 90) translate(130 90) scale(0.78) translate(-130 -90)">
     <path d="${a}" stroke="#3f5bf0" stroke-width="5" stroke-linecap="round" fill="none"/>
-    <path d="${b}" stroke="#e8851a" stroke-width="5" stroke-linecap="round" fill="none"/></svg>`;
+    <path d="${b}" stroke="#e8851a" stroke-width="5" stroke-linecap="round" fill="none"/></g></svg>`;
 }
 function svgQuad(kind){
   const W=260,H=180;
@@ -458,22 +478,23 @@ const NAMED_QUADS={
   rtrapezoid:{name:"טרפז ישר־זווית", pairs:1, pts:[[65,172],[235,172],[180,68],[65,68]]},
   general:{name:"מרובע כללי", pairs:0, pts:[[70,70],[240,50],[215,190],[95,150]]}
 };
-function svgPerp(kind){
-  const W=260,H=190;
+function svgPerp(kind,rot){
+  const W=260,H=190; rot=rot||0;
+  const G0=`<g transform="rotate(${rot} 130 95) translate(130 95) scale(0.8) translate(-130 -95)">`;
   if(kind==="perp"){
-    return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    return `<svg viewBox="0 0 ${W} ${H}" role="img">${G0}
       <line x1="30" y1="100" x2="230" y2="100" stroke="#6d28d9" stroke-width="5" stroke-linecap="round"/>
       <line x1="130" y1="22" x2="130" y2="168" stroke="#0d9488" stroke-width="5" stroke-linecap="round"/>
-      <path d="M 149 100 L 149 81 L 130 81" fill="none" stroke="#dc2626" stroke-width="2.5"/></svg>`;
+      <path d="M 149 100 L 149 81 L 130 81" fill="none" stroke="#dc2626" stroke-width="2.5"/></g></svg>`;
   }
   if(kind==="parallel"){
-    return `<svg viewBox="0 0 ${W} ${H}" role="img">
+    return `<svg viewBox="0 0 ${W} ${H}" role="img">${G0}
       <line x1="30" y1="70" x2="230" y2="70" stroke="#6d28d9" stroke-width="5" stroke-linecap="round"/>
-      <line x1="30" y1="125" x2="230" y2="125" stroke="#0d9488" stroke-width="5" stroke-linecap="round"/></svg>`;
+      <line x1="30" y1="125" x2="230" y2="125" stroke="#0d9488" stroke-width="5" stroke-linecap="round"/></g></svg>`;
   }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img">
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${G0}
     <line x1="35" y1="150" x2="225" y2="45" stroke="#6d28d9" stroke-width="5" stroke-linecap="round"/>
-    <line x1="35" y1="70" x2="225" y2="150" stroke="#0d9488" stroke-width="5" stroke-linecap="round"/></svg>`;
+    <line x1="35" y1="70" x2="225" y2="150" stroke="#0d9488" stroke-width="5" stroke-linecap="round"/></g></svg>`;
 }
 
 /* ========================= Question generators (level-aware) ========================= */
@@ -883,21 +904,45 @@ function genCompleteToWhole(L){
 }
 
 /* ---- Topic 4: geometry ---- */
+const ANGLE_LABELS={acute:"זווית חדה",right:"זווית ישרה",obtuse:"זווית קהה",straight:"זווית שטוחה"};
+const ANGLE_NOTE="חדה — קטנה מ-90°, ישרה — בדיוק 90°, קהה — בין 90° ל-180°, שטוחה — בדיוק 180°.";
+function angleDeg(type,L){
+  if(type==="right") return 90;
+  if(type==="straight") return 180;
+  if(type==="acute") return lv(L,rint(25,60),rint(20,80),rint(70,86));
+  return lv(L,rint(115,155),rint(100,160),rint(95,112));
+}
+// picture of one angle, drawn in a random position
 function genAngleType(L){
   const pool = L==='easy' ? ["acute","right","obtuse"] : ["acute","right","obtuse","straight"];
-  const type=pick(pool);
-  let deg;
-  if(type==="right") deg=90;
-  else if(type==="straight") deg=180;
-  else if(type==="acute") deg = lv(L,rint(25,60),rint(25,80),rint(72,86));
-  else deg = lv(L,rint(120,150),rint(100,150),rint(96,112));
-  const labels={acute:"זווית חדה",right:"זווית ישרה",obtuse:"זווית קהה",straight:"זווית שטוחה"};
-  return {
-    prompt:`איזו זווית מופיעה בציור?<br>${svgAngle(deg)}`,
-    type:"mc",
-    choices:shuffle(pool).map(t=>({html:labels[t],correct:t===type})),
-    note:`חדה < 90°, ישרה = 90°, קהה בין 90° ל-180°, שטוחה = 180°.`
-  };
+  const type=pick(pool), deg=angleDeg(type,L);
+  return {prompt:`איזו זווית מופיעה בציור?<br>${svgAngle(deg,angleLook())}`,type:"mc",
+    choices:shuffle(pool).map(t=>({html:ANGLE_LABELS[t],correct:t===type})),note:ANGLE_NOTE};
+}
+// angle given in degrees, no picture
+function genAngleFromDegrees(L){
+  const pool = L==='easy' ? ["acute","right","obtuse"] : ["acute","right","obtuse","straight"];
+  const type=pick(pool), deg=angleDeg(type,L);
+  return {prompt:`זווית של <b class="ltr">${deg}°</b> היא…`,type:"mc",
+    choices:shuffle(pool).map(t=>({html:ANGLE_LABELS[t],correct:t===type})),note:ANGLE_NOTE};
+}
+// three drawn angles — pick the one of the asked type
+function genPickAngle(L){
+  const types=shuffle(["acute","right","obtuse"]), want=pick(types);
+  const word={acute:"חדה",right:"ישרה",obtuse:"קהה"}[want];
+  return {prompt:`איזו מהזוויות היא זווית <b>${word}</b>?`,type:"mc",
+    choices:types.map(t=>({html:svgAngle(angleDeg(t,L),Object.assign(angleLook(),{W:150,H:110,pad:12,small:true})),correct:t===want})),
+    note:ANGLE_NOTE};
+}
+// clock hands at a whole hour
+function genClockAngle(L){
+  const hours = L==='easy' ? [3,9,1,2,10,11,4,5,7,8] : [1,2,3,4,5,6,7,8,9,10,11];
+  const h=pick(hours), between=Math.min(h,12-h)*30;
+  const type= between===90?"right" : between===180?"straight" : between<90?"acute":"obtuse";
+  const pool = L==='easy' ? ["acute","right","obtuse"] : ["acute","right","obtuse","straight"];
+  return {prompt:`השעה ${h}:00. איזו זווית יוצרים שני המחוגים?<br>${svgClock(h)}`,type:"mc",
+    choices:shuffle(pool).map(t=>({html:ANGLE_LABELS[t],correct:t===type})),
+    note:`בין כל שני מספרים בשעון יש 30°. בשעה ${h}:00 בין המחוגים ${Math.min(h,12-h)} רווחים = ${between}° — ${ANGLE_LABELS[type]}.`};
 }
 function genTriangleBySides(L){
   const type=pick(["equi","iso","scal"]);
@@ -906,7 +951,7 @@ function genTriangleBySides(L){
     iso: lv(L,[[7,7,4],[6,6,9],[8,8,5]],[[7,7,4],[6,6,9],[5,5,8],[8,8,5]],[[8,8,7],[9,9,8],[7,7,6]]),
     scal: lv(L,[[5,6,8],[4,6,7]],[[5,6,8],[4,6,7],[5,7,9],[6,8,9]],[[7,8,9],[6,7,8],[8,9,10]])
   };
-  const sides=pick(bank[type]);
+  const sides=shuffle(pick(bank[type]).slice());
   const labels={equi:"שווה־צלעות",iso:"שווה־שוקיים",scal:"שונה־צלעות"};
   return {
     prompt:`איזה משולש זה לפי הצלעות?<br>${svgTriangle(sides[0],sides[1],sides[2],{labels:true})}`,
@@ -922,7 +967,7 @@ function genTriangleByAngles(L){
     acute: lv(L,[[6,6,6],[8,8,8]],[[7,7,8],[6,6,7]],[[8,8,9],[9,9,10]]),
     obtuse:lv(L,[[4,5,8],[5,5,8]],[[5,6,9],[6,6,11]],[[7,7,12],[6,6,10]])
   };
-  const sides=pick(bank[type]);
+  const sides=shuffle(pick(bank[type]).slice());
   const labels={acute:"חד־זווית",right:"ישר־זווית",obtuse:"קהה־זווית"};
   return {
     prompt:`איזה משולש זה לפי הזוויות?<br>${svgTriangle(sides[0],sides[1],sides[2],{angles:true})}`,
@@ -935,7 +980,7 @@ function genLinesRelation(L){
   const rel=pick(["parallel","perp","cross"]);
   const labels={parallel:"מקבילות",perp:"מאונכות",cross:"נחתכות (לא מאונכות)"};
   return {
-    prompt:`מה היחס בין שני הקווים?<br>${svgLines(rel)}`,
+    prompt:`מה היחס בין שני הקווים?<br>${svgLines(rel,rint(-60,60))}`,
     type:"mc",
     choices:shuffle(["parallel","perp","cross"]).map(t=>({html:labels[t],correct:t===rel})),
     note:`מקבילות: לעולם לא נפגשות. מאונכות: נפגשות בזווית ישרה (90°).`
@@ -1055,7 +1100,7 @@ function genPerpendicular(L){
   const kind=pick(L==='easy'?["perp","parallel"]:["perp","skew","parallel"]);
   const isPerp = kind==="perp";
   return {
-    prompt:`האם שני הישרים מאונכים זה לזה?<br>${svgPerp(kind)}`,
+    prompt:`האם שני הישרים מאונכים זה לזה?<br>${svgPerp(kind,rint(-50,50))}`,
     type:"mc",
     choices:shuffle([["כן, מאונכים",true],["לא, לא מאונכים",false]]).map(o=>({html:o[0],correct:o[1]===isPerp})),
     note: isPerp ? "הישרים נפגשים בזווית ישרה (90°) — הסימן האדום מסמן זאת."
@@ -1098,7 +1143,7 @@ const TOPICS={
     ]},
   geometry:{title:"גאומטריה",emoji:"📐",color:"#7c3aed",desc:"זוויות, משולשים, אלכסונים, מקבילות ומרובעים",
     subs:[
-      {id:"angle",name:"זוויות",gens:[genAngleType]},
+      {id:"angle",name:"זוויות",gens:[genAngleType,genAngleFromDegrees,genPickAngle,genClockAngle]},
       {id:"tri",name:"משולשים",gens:[genTriangleBySides,genTriangleByAngles]},
       {id:"parperp",name:"מקבילות ומאונכות",gens:[genLinesRelation,genPerpendicular]},
       {id:"diag",name:"אלכסונים במרובעים",gens:[genIsDiagonal,genDiagonalDraw,genDiagonalCount]},
