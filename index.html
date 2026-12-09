@@ -172,6 +172,17 @@
   .results-emoji{font-size:56px; line-height:1;}
   .results-card h2{margin:12px 0 6px; font-size:26px; font-weight:800;}
   .results-card>p{margin:0 0 18px; font-size:17px; color:var(--muted); font-weight:600;}
+  #rMistakes{text-align:right; margin-top:18px;}
+  .mist-title{font-size:18px; margin:6px 0 12px;}
+  .mist-none{font-weight:800; padding:12px; text-align:center;}
+  .mist{border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; background:var(--card);}
+  .mist-q{font-weight:700; margin-bottom:10px;}
+  .mist-q svg{max-width:100%; height:auto;}
+  .mist-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; margin-bottom:6px; font-weight:700;}
+  .mist-row.bad{background:#fdecec;} .mist-row.good{background:#e8f7ee;}
+  .mist-ans{unicode-bidi:plaintext;}
+  .mist-ans .choice-svg{width:120px; height:88px;}
+  .mist-note{margin-top:6px;}
   .rrow{display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px; font-weight:700; font-size:15px;}
   .results-actions{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:18px;}
 </style>
@@ -239,6 +250,7 @@
       <h2 id="rScore"></h2>
       <p id="rMsg"></p>
       <div id="rBreak"></div>
+      <div id="rMistakes"></div>
       <p class="note" id="rBest"></p>
       <p class="note" id="rTime"></p>
       <div class="results-actions">
@@ -273,7 +285,15 @@ function fmt(n){return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");}
 function uniq(arr){return [...new Set(arr)];}
 function fracHTML(n,d){return `<span class="frac"><span class="num">${n}</span><span class="den">${d}</span></span>`;}
 // level picker: returns the value matching the level ('easy'|'med'|'hard')
-function lv(L,easy,med,hard){return L==='easy'?easy:(L==='hard'?hard:med);}
+function lv(L,easy,med,hard){
+  if(L==='medp') return lvMid(med,hard);   // "בינוני+" — test mode only: between medium and hard
+  return L==='easy'?easy:(L==='hard'?hard:med);
+}
+function lvMid(m,h){
+  if(typeof m==="number" && typeof h==="number") return Math.round((m+h)/2);
+  if(Array.isArray(m) && Array.isArray(h)){ const out=[], keys=new Set(); [...m,...h].forEach(x=>{const k=JSON.stringify(x); if(!keys.has(k)){keys.add(k); out.push(x);}}); return out; }
+  return Math.random()<0.5?m:h;
+}
 
 // Build an MC question from one correct value + distractors (numbers), de-duped.
 function mcFromNumbers(correct, distractors, formatter){
@@ -1583,13 +1603,14 @@ function openTestDialog(){ $("testDialog").classList.remove("hidden"); }
 function closeTestDialog(){ $("testDialog").classList.add("hidden"); }
 function showOnly(id){ ["home","exercise","test","results"].forEach(s=>$(s).classList.toggle("hidden", s!==id)); }
 
-// 20 questions grouped by topic (5 each); inside every topic the difficulty rises easy → hard. Interactive diagonals excluded.
+// 20 questions grouped by topic (5 each); inside every topic: easy, medium, medium, medium+, hard. Interactive diagonals excluded.
+const TEST_LEVELS=["easy","med","med","medp","hard"];
+const LEVEL_LABEL={easy:"קל 😊",med:"בינוני 💪",medp:"בינוני+ 💪",hard:"קשה 🔥"};
 function buildTest(){
   const topicOrder=["numbers","multdiv","fractions","geometry"];
-  const roundLevels=["easy","easy","med","med","hard"];
   const qs=[], seen=new Set();
   topicOrder.forEach(tk=>{
-    roundLevels.forEach(lvl=>{
+    TEST_LEVELS.forEach(lvl=>{
       const gens=TOPICS[tk].subs.flatMap(s=>s.gens).filter(g=>g!==genDiagonalDraw);
       const q=freshQuestion(gens,lvl,seen,x=>x.type==="diagonals");
       q._topic=tk; q._level=lvl; qs.push(q);
@@ -1625,7 +1646,7 @@ function renderTestQuestion(){
   $("tTotal").textContent=t.questions.length;
   $("tBar").style.width=(t.idx/t.questions.length*100)+"%";
   const tp=TOPICS[q._topic], inTopic=t.questions.slice(0,t.idx+1).filter(x=>x._topic===q._topic).length;
-  const lvName={easy:"קל 😊",med:"בינוני 💪",hard:"קשה 🔥"}[q._level];
+  const lvName=LEVEL_LABEL[q._level];
   $("tPrompt").innerHTML=`<div class="tsec" style="color:${tp.color}">${tp.emoji} ${tp.title} · שאלה ${inTopic} מתוך 5 · ${lvName}</div>`+q.prompt;
   $("tNext").innerHTML="";
   const body=$("tBody");
@@ -1651,7 +1672,7 @@ function selectTestMC(btn,ci,box){
   [...box.querySelectorAll(".choice")].forEach(b=>b.disabled=true);
   btn.classList.add("selected");
   const q=t.questions[t.idx];
-  t.answers[t.idx]={topic:q._topic, correct:!!q.choices[ci].correct};
+  t.answers[t.idx]={topic:q._topic, correct:!!q.choices[ci].correct, given:q.choices[ci].html};
   showTestNext();
 }
 function submitTestInput(inp){
@@ -1660,7 +1681,7 @@ function submitTestInput(inp){
   if(raw==="") { inp.focus(); return; }
   t.answered=true; inp.disabled=true; const cb=$("tCheck"); if(cb) cb.disabled=true;
   const q=t.questions[t.idx];
-  t.answers[t.idx]={topic:q._topic, correct:Number(raw)===Number(q.answer)};
+  t.answers[t.idx]={topic:q._topic, correct:Number(raw)===Number(q.answer), given:fmt(Number(raw))};
   showTestNext();
 }
 function showTestNext(){
@@ -1685,6 +1706,26 @@ function finishTest(timeUp){
   t.answers.forEach(a=>{ (byTopic[a.topic]=byTopic[a.topic]||{c:0,n:0}); byTopic[a.topic].n++; if(a.correct) byTopic[a.topic].c++; });
   renderResults(correct,total,pct,byTopic,timeUp);
 }
+// After the test: every wrong (or unanswered) question with her answer, the right answer and the explanation.
+function renderMistakes(){
+  const t=state.test, box=$("rMistakes");
+  const items=t.questions.map((q,i)=>({q,i,a:t.answers[i]})).filter(x=>!x.a.correct);
+  if(!items.length){ box.innerHTML='<div class="mist-none">🌟 אין אף טעות — כל הכבוד!</div>'; return; }
+  let h='<h3 class="mist-title">📋 בואו נבין את הטעויות ('+items.length+')</h3>';
+  items.forEach(({q,i,a})=>{
+    const tp=TOPICS[q._topic];
+    const right = q.type==="mc" ? (q.choices.find(c=>c.correct)||{}).html : fmt(Number(q.answer));
+    const given = a.given!==undefined ? a.given : '<i>לא נענתה</i>';
+    h+='<div class="mist">'
+      +'<div class="tsec" style="color:'+tp.color+'">'+tp.emoji+' '+tp.title+' · שאלה '+(i+1)+' במבחן</div>'
+      +'<div class="mist-q">'+q.prompt+'</div>'
+      +'<div class="mist-row bad"><span>❌ התשובה שלך:</span> <span class="mist-ans">'+given+'</span></div>'
+      +'<div class="mist-row good"><span>✅ התשובה הנכונה:</span> <span class="mist-ans">'+right+'</span></div>'
+      +(q.note?'<div class="note mist-note">💡 '+q.note+'</div>':'')
+      +'</div>';
+  });
+  box.innerHTML=h;
+}
 function renderResults(correct,total,pct,byTopic,timeUp){
   showOnly("results");
   let emoji,msg;
@@ -1699,6 +1740,7 @@ function renderResults(correct,total,pct,byTopic,timeUp){
   let rows="";
   Object.keys(names).forEach(k=>{ const b=byTopic[k]||{c:0,n:0}; rows+='<div class="rrow"><span>'+TOPICS[k].emoji+' '+names[k]+'</span><b class="ltr">'+b.c+'/'+b.n+'</b></div>'; });
   $("rBreak").innerHTML=rows;
+  renderMistakes();
   let best=0; try{ best=Number(localStorage.getItem("gaya-math-besttest")||0)||0; }catch(e){}
   if(pct>best){ try{ localStorage.setItem("gaya-math-besttest",String(pct)); }catch(e){} $("rBest").textContent="🌟 שיא חדש!"; }
   else if(best>0){ $("rBest").textContent="🌟 השיא שלך: "+best; }
@@ -1712,7 +1754,7 @@ function runSelfTests(){
   let errors=0;
   const allGens=[];
   Object.values(TOPICS).forEach(t=>t.subs.forEach(s=>s.gens.forEach(g=>allGens.push([s.name,g]))));
-  ["easy","med","hard"].forEach(L=>{
+  ["easy","med","medp","hard"].forEach(L=>{
     allGens.forEach(([name,gen])=>{
       for(let i=0;i<40;i++){
         let q; try{q=gen(L);}catch(e){console.error("gen threw:",name,L,e);errors++;break;}
@@ -1737,14 +1779,14 @@ function runSelfTests(){
   for(let r=0;r<12;r++){
     const tq=buildTest();
     if(tq.length!==20){console.error("buildTest length",tq.length);errors++;break;}
-    const ord=["numbers","multdiv","fractions","geometry"], lvls=["easy","easy","med","med","hard"];
+    const ord=["numbers","multdiv","fractions","geometry"], lvls=["easy","med","med","medp","hard"];
     if(tq.some((q,i)=>q._topic!==ord[Math.floor(i/5)] || q._level!==lvls[i%5])){console.error("buildTest order: must be grouped by topic, rising inside each");errors++;break;}
     if(new Set(tq.map(qKey)).size!==20){console.error("buildTest has a repeated question");errors++;break;}
     const cnt={};
     tq.forEach(q=>{ cnt[q._topic]=(cnt[q._topic]||0)+1; if(q.type==="diagonals"){console.error("test contains interactive diagonals");errors++;} });
     if(Object.keys(cnt).length!==4 || Object.values(cnt).some(n=>n!==5)){console.error("buildTest not 5 per topic",cnt);errors++;break;}
   }
-  if(errors===0) console.log("%c✓ self-tests passed ("+allGens.length+" generators × 3 levels + test builder)","color:#1aa85a;font-weight:bold");
+  if(errors===0) console.log("%c✓ self-tests passed ("+allGens.length+" generators × 4 levels + test builder)","color:#1aa85a;font-weight:bold");
   else console.error("✗ self-tests: "+errors+" check(s) failed");
   return errors;
 }
