@@ -968,13 +968,13 @@ function genRectIdentify(L){
   const kind=pick(kinds);
   const Q=NAMED_QUADS[kind];
   const isRect = (kind==="rect"||kind==="square");
-  const why = kind==="square" ? "ריבוע הוא מלבן מיוחד — כל זוויותיו ישרות (וגם כל צלעותיו שוות)."
+  const why = kind==="square" ? "נכון, זה ריבוע — אבל ריבוע הוא גם מלבן (מלבן מיוחד שכל צלעותיו שוות), כי יש לו 4 זוויות ישרות."
             : kind==="rect" ? "כל ארבע הזוויות שלו ישרות (90°)."
             : "לא כל הזוויות שלו ישרות, לכן אינו מלבן.";
   return {
-    prompt:`האם המרובע הוא מלבן?<br>${svgPoly(Q.pts,quadAnnot(Q.pts,pick([1,2])),{dots:false,vb:"-34 -6 368 252"})}<div class="drawhint">הסימן האדום ∟ מסמן זווית ישרה</div>`,
+    prompt:`<b>מלבן</b> הוא מרובע שכל 4 הזוויות שלו ישרות.<br>לפי ההגדרה — האם המרובע הזה הוא מלבן?<br>${svgPoly(Q.pts,quadAnnot(Q.pts,pick([1,2])),{dots:false,vb:"-34 -6 368 252"})}<div class="drawhint">הסימן האדום ∟ מסמן זווית ישרה</div>`,
     type:"mc",
-    choices:shuffle([["כן, מלבן",true],["לא, אינו מלבן",false]]).map(o=>({html:o[0],correct:o[1]===isRect})),
+    choices:shuffle([["כן — יש לו 4 זוויות ישרות",true],["לא — לא כל הזוויות שלו ישרות",false]]).map(o=>({html:o[0],correct:o[1]===isRect})),
     note:`מלבן = מרובע שכל 4 זוויותיו ישרות. ${why}`
   };
 }
@@ -1042,10 +1042,10 @@ function genParallelPairs(L){
   const Q=NAMED_QUADS[kind];
   const lab = kind==="square"?"ריבוע" : kind==="rect"?"מלבן" : "לא ריבוע ולא מלבן";
   return {
-    prompt:`האם המרובע הוא ריבוע, מלבן, או אף אחד מהם?<br>${svgPoly(Q.pts,quadAnnot(Q.pts,pick([1,2])),{dots:false,vb:"-34 -6 368 252"})}<div class="drawhint">הסימן האדום ∟ מסמן זווית ישרה</div>`,
+    prompt:`מה <b>השם המדויק ביותר</b> של המרובע?<br>${svgPoly(Q.pts,quadAnnot(Q.pts,pick([1,2])),{dots:false,vb:"-34 -6 368 252"})}<div class="drawhint">הסימן האדום ∟ מסמן זווית ישרה</div>`,
     type:"mc",
     choices:shuffle(["ריבוע","מלבן","לא ריבוע ולא מלבן"]).map(x=>({html:x,correct:x===lab})),
-    note: kind==="square"?"4 זוויות ישרות ו-4 צלעות שוות — ריבוע." : kind==="rect"?"4 זוויות ישרות, והצלעות הנגדיות שוות (אבל לא כל הארבע) — מלבן." : kind==="rhombus"?"כל הצלעות שוות, אבל אין זוויות ישרות — לכן זה לא ריבוע (ולא מלבן)." : "לא כל הזוויות ישרות — לכן זה לא מלבן ולא ריבוע."
+    note: kind==="square"?"4 זוויות ישרות ו-4 צלעות שוות — ריבוע. (ריבוע הוא גם מלבן, אבל \"ריבוע\" הוא השם המדויק יותר.)" : kind==="rect"?"4 זוויות ישרות, והצלעות הנגדיות שוות (אבל לא כל הארבע) — מלבן." : kind==="rhombus"?"כל הצלעות שוות, אבל אין זוויות ישרות — לכן זה לא ריבוע (ולא מלבן)." : "לא כל הזוויות ישרות — לכן זה לא מלבן ולא ריבוע."
   };
 }
 function genPerpendicular(L){
