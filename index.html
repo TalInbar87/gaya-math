@@ -1615,10 +1615,37 @@ function fullSpeechText(q, promptHTML){
 let VOICES=[];
 function loadVoices(){ try{ VOICES=window.speechSynthesis.getVoices()||[]; }catch(e){ VOICES=[]; } }
 function heVoices(){ return VOICES.filter(v=>/^(he|iw)([-_]|$)/i.test(v.lang||"") || /hebrew|carmit|עברית/i.test(v.name||"")); }
-function pickHeVoice(){
-  const he=heVoices();
-  return he.find(v=>/enhanced|premium|google|natural/i.test(v.name||"")) || he[0] || null;
+// Rank the device's Hebrew voices: premium/enhanced (Apple) and natural/neural (Edge "Hila"/"Avri") sound far better.
+function voiceScore(v){
+  const id=((v.name||"")+" "+(v.voiceURI||"")).toLowerCase();
+  if(/premium/.test(id)) return 100;
+  if(/enhanced|משופר/.test(id)) return 80;
+  if(/natural|neural|online/.test(id)) return 70;
+  if(/google/.test(id)) return 40;
+  return 0;
 }
+function pickHeVoice(){
+  const he=heVoices().slice().sort((a,b)=>voiceScore(b)-voiceScore(a));
+  return he[0] || null;
+}
+// iPhone silent switch: speech is muted unless a real <audio> is playing. Loop a silent clip while speaking.
+let __keepAlive=null;
+function silentWavURL(){
+  const n=4000, buf=new Uint8Array(44+n), dv=new DataView(buf.buffer), w=(o,str)=>{for(let i=0;i<str.length;i++) buf[o+i]=str.charCodeAt(i);};
+  w(0,"RIFF"); dv.setUint32(4,36+n,true); w(8,"WAVE"); w(12,"fmt "); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,8000,true); dv.setUint32(28,8000,true); dv.setUint16(32,1,true); dv.setUint16(34,8,true); w(36,"data"); dv.setUint32(40,n,true);
+  buf.fill(128,44);   // 8-bit silence
+  let bin=""; buf.forEach(b=>bin+=String.fromCharCode(b)); return "data:audio/wav;base64,"+btoa(bin);
+}
+function keepAliveStart(){
+  if(!IS_IOS) return;
+  try{
+    if(!__keepAlive){ __keepAlive=new Audio(silentWavURL()); __keepAlive.loop=true; __keepAlive.setAttribute("playsinline",""); }
+    const p=__keepAlive.play(); if(p&&p.catch) p.catch(e=>ttsLog("keepAlive blocked: "+(e&&e.name)));
+    ttsLog("keepAlive play");
+  }catch(e){ ttsLog("keepAlive error"); }
+}
+function keepAliveStop(){ try{ if(__keepAlive) __keepAlive.pause(); }catch(e){} }
 // iPhone / iPad (iPadOS reports itself as Mac, so also check touch)
 const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 const SPEECH_RATE=IS_IOS?0.42:0.78;   // iOS's 0.5 is "normal", desktop's 1 is "normal"
@@ -1647,11 +1674,14 @@ function speak(text, btn){
     __utter=u;
     u.lang="he-IL"; u.rate=SPEECH_RATE; u.pitch=1; u.volume=1;
     // On iOS let the system pick its own Hebrew voice (assigning a voice object is what fails there).
-    const v=IS_IOS?null:pickHeVoice(); if(v){ u.voice=v; u.lang=v.lang||"he-IL"; }
+    // iOS: use a voice object only for a high-quality (enhanced/premium) voice; otherwise let the system choose.
+    let v=pickHeVoice(); if(IS_IOS && v && voiceScore(v)<80) v=null;
+    if(v){ u.voice=v; u.lang=v.lang||"he-IL"; }
     let started=false;
     u.onstart=()=>{ started=true; setSpeaking(btn,true); ttsLog("start"); };
-    u.onend=()=>{ if(__utter===u) setSpeaking(null,false); ttsLog("end"); };
-    u.onerror=(e)=>{ if(__utter===u) setSpeaking(null,false); const er=(e&&e.error)||"?"; ttsLog("error: "+er); if(er!=="interrupted" && er!=="canceled") ttsStatus("ההקראה לא הצליחה ("+er+") — נסו שוב 🔊"); };
+    u.onend=()=>{ if(__utter===u){ setSpeaking(null,false); keepAliveStop(); } ttsLog("end"); };
+    u.onerror=(e)=>{ if(__utter===u){ setSpeaking(null,false); keepAliveStop(); } const er=(e&&e.error)||"?"; ttsLog("error: "+er); if(er!=="interrupted" && er!=="canceled") ttsStatus("ההקראה לא הצליחה ("+er+") — נסו שוב 🔊"); };
+    keepAliveStart();   // inside the tap, before speaking (iOS silent switch)
     synth.speak(u);   // must stay synchronous inside the tap handler (iOS)
     if(synth.paused) synth.resume();
     ttsLog("speak: voice="+(v?v.name:"system")+" rate="+SPEECH_RATE+" heVoices="+heVoices().length);
@@ -1662,7 +1692,7 @@ function speak(text, btn){
     }}, 1800);
   }catch(e){ ttsLog("exception: "+(e&&e.message)); ttsStatus("ההקראה לא הצליחה — נסו שוב 🔊"); }
 }
-function stopSpeech(){ try{ if(window.speechSynthesis && (speechSynthesis.speaking||speechSynthesis.pending)) speechSynthesis.cancel(); }catch(e){} setSpeaking(null,false); }
+function stopSpeech(){ keepAliveStop(); try{ if(window.speechSynthesis && (speechSynthesis.speaking||speechSynthesis.pending)) speechSynthesis.cancel(); }catch(e){} setSpeaking(null,false); }
 // Button: tap = read, tap again while reading = stop.
 function speakFromEl(promptId, btn, q){
   if(btn && btn.classList.contains("speaking")){ stopSpeech(); return; }
@@ -1678,8 +1708,9 @@ function renderTtsDebug(){
   if(!/[?&]tts=debug/.test(location.search)) return;
   let el=$("ttsDebug");
   if(!el){ el=document.createElement("div"); el.id="ttsDebug"; el.style.cssText="position:fixed;bottom:0;left:0;right:0;max-height:40vh;overflow:auto;background:#111;color:#0f0;font:12px monospace;direction:ltr;text-align:left;padding:8px;z-index:99999;white-space:pre-wrap"; document.body.appendChild(el); }
-  const he=heVoices().map(v=>v.name+" ("+v.lang+(v.localService?"":", online")+")").join(", ")||"NONE";
-  el.textContent="iOS="+IS_IOS+" | speechSynthesis="+("speechSynthesis" in window)+" | voices="+VOICES.length+" | Hebrew: "+he+"\n"+navigator.userAgent+"\n"+TTS_LOG.join("\n");
+  const he=heVoices().map(v=>v.name+" ("+v.lang+(v.localService?"":", online")+", "+voiceScore(v)+")").join(", ")||"NONE";
+  const best=pickHeVoice();
+  el.textContent="best="+(best?best.name+" score="+voiceScore(best):"none")+" | iOS="+IS_IOS+" | speechSynthesis="+("speechSynthesis" in window)+" | voices="+VOICES.length+" | Hebrew: "+he+"\n"+navigator.userAgent+"\n"+TTS_LOG.join("\n");
 }
 
 /* ========================= Test mode ========================= */
