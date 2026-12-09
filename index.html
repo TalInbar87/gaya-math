@@ -86,8 +86,12 @@
     background:#1f2a44; color:#fff; padding:10px 16px; border-radius:12px; font-size:14px; font-weight:700;
     box-shadow:0 8px 24px rgba(0,0,0,.25); text-align:center; direction:rtl;}
   .tts-status.hidden{display:none;}
-  /* Read-aloud (TTS) hidden for now — didn't work reliably on iOS/Hebrew. JS kept for future. */
-  .speak-btn, .tts-status{display:none !important;}
+  .speak-btn{width:48px; height:48px; font-size:22px; box-shadow:0 2px 8px rgba(0,0,0,.08);}
+  /* 🔊 sits on the card's top edge (top-left), so it never covers the question text */
+  .qcard > .speak-btn{top:-22px; left:16px;}
+  #exercise .qcard, #test .qcard{margin-top:26px;}
+  .pill.autoread{cursor:pointer; border:1.5px solid var(--line); user-select:none;}
+  .pill.autoread.on{background:var(--accent); color:#fff; border-color:var(--accent);}
   .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
   .qprompt b{color:var(--accent);}
   .expr{font-size:clamp(20px,6.5vw,29px); font-weight:800;}
@@ -213,6 +217,7 @@
     <div class="scorebar">
       <span class="pill">✅ <span id="scoreCorrect">0</span>/<span id="scoreTotal">0</span></span>
       <span class="pill streak">🔥 <span id="scoreStreak">0</span></span>
+      <button class="pill autoread" id="autoReadBtn" title="להקריא כל שאלה אוטומטית" aria-pressed="false">🔊 הקראה אוטומטית</button>
     </div>
     <div class="levelsel" id="levelsel"></div>
     <div class="subchips" id="subchips"></div>
@@ -1401,6 +1406,7 @@ function nextQuestion(){
     inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); if(!state.answered) answerInput(inp); else nextQuestion();}});
     setTimeout(()=>inp.focus(),30);
   }
+  maybeAutoRead("qprompt","speakBtn",q);
 }
 
 function answerMC(btn,ch,box){
@@ -1525,78 +1531,124 @@ function saveStats(ok){
 }
 
 /* ========================= Speech (read question aloud) ========================= */
-// Convert a question's HTML prompt into clean Hebrew-readable text.
+// Fraction n/d as Hebrew words ("שלושה רבעים"); "?" → "כמה".
+function fracSpeech(n,d){
+  const N=Number(n), D=Number(d);
+  if(n==="?" && FRAC_NAMES[D]) return "כמה "+FRAC_NAMES[D][1];
+  if(N>=1 && N<=9 && FRAC_NAMES[D] && N<D) return fracWords(N,D);
+  if(N===D && N>0) return "שלם";
+  return (n==="?"?"כמה":n)+" חלקי "+(d==="?"?"כמה":d);
+}
+// Convert a question's HTML (prompt or one answer choice) into clean Hebrew-readable text.
 function questionSpeechText(promptHTML){
   const div=document.createElement("div");
   div.innerHTML=promptHTML||"";
+  div.querySelectorAll(".tsec").forEach(x=>x.remove());                 // test-mode header isn't read
   div.querySelectorAll("br").forEach(b=>b.replaceWith(document.createTextNode(". "))); // line breaks -> pause
-  // fractions: "3/4" -> "3 חלקי 4"; "?" -> "כמה"
   div.querySelectorAll(".frac").forEach(f=>{
-    let num=(f.querySelector(".num")||{}).textContent||"";
-    let den=(f.querySelector(".den")||{}).textContent||"";
-    if(num==="?") num="כמה"; if(den==="?") den="כמה";
-    f.replaceWith(document.createTextNode(" "+num+" חלקי "+den+" "));
+    const num=((f.querySelector(".num")||{}).textContent||"").trim();
+    const den=((f.querySelector(".den")||{}).textContent||"").trim();
+    f.replaceWith(document.createTextNode(" "+fracSpeech(num,den)+" "));
   });
+  div.querySelectorAll(".seq .sep").forEach(x=>x.replaceWith(document.createTextNode(", ")));
+  div.querySelectorAll(".seq .blank").forEach(x=>x.replaceWith(document.createTextNode(" ומה המספר הבא? ")));
   div.querySelectorAll("svg").forEach(s=>s.remove()); // visuals aren't spoken
   let t=div.textContent||"";
-  t=t.replace(/,(?=\d)/g,"")        // remove thousands separators
+  t=t.replace(/,(?=\d{3}\b)/g,"")   // remove thousands separators
      .replace(/[—–]/g," , ")        // dashes -> pause
      .replace(/×/g," כפול ")
      .replace(/÷/g," חלקי ")
      .replace(/\s:\s/g," חלקי ")    // " : " as division
+     .replace(/(\d{1,2}):00\b/g,"$1")  // clock "5:00" -> "5"
      .replace(/:/g," ")
+     .replace(/(^|\s)([בלוהמכש])-(?=\S)/g,"$1$2")   // "ב-180", "ו-7", "ה-⬜" — a prefix hyphen, not minus
      .replace(/\+/g," ועוד ")
-     .replace(/−/g," פחות ")
+     .replace(/−|\s-\s/g," פחות ")
      .replace(/=/g," שווה ")
      .replace(/>/g," גדול מ ")
      .replace(/</g," קטן מ ")
-     .replace(/⬜|_{2,}/g," מה חסר ")
+     .replace(/°/g," מעלות ")
+     .replace(/ס[״"]מ/g," סנטימטר ")
+     .replace(/⬜|_{2,}/g," משבצת ")
+     .replace(/(^|\s)([בלוהמכש])\s+משבצת/g,"$1$2משבצת")
+     .replace(/₪/g," שקל ")
+     .replace(/∟/g," ")
+     .replace(/[✓✔️❌✅🔥💪😊🎯📐➗✖️🔢🍕]/gu," ")
      .replace(/([?!])\s*\.(?=\s|$)/g,"$1 ")   // "?." / "!." -> drop the orphan period
      .replace(/\s+\.(?=\s|$)/g," ")           // dangling/isolated "." (e.g. after a removed <svg>) read as "dot"
-     .replace(/\.{2,}/g,". ")                  // collapse ".."
+     .replace(/\.{2,}/g,". ")
      .replace(/\s+/g," ")
-     .replace(/^[.\s]+|[.\s]+$/g,"")           // strip leading/trailing periods & spaces
+     .replace(/^[.,\s]+|[.,\s]+$/g,"")
      .trim();
+  return t;
+}
+// Whole question for reading: the prompt, then the answer options (when they have words, not only drawings).
+function fullSpeechText(q, promptHTML){
+  let t=questionSpeechText(promptHTML);
+  if(q && q.type==="mc" && q.choices){
+    const opts=q.choices.map(c=>questionSpeechText(c.html)).filter(x=>x);
+    if(opts.length===q.choices.length) t+=(/[?!…]$/.test(t)?" ":". ")+"האפשרויות: "+opts.join(". או: ")+".";
+  }
   return t;
 }
 let VOICES=[];
 function loadVoices(){ try{ VOICES=window.speechSynthesis.getVoices()||[]; }catch(e){ VOICES=[]; } }
 function pickHeVoice(){
-  return VOICES.find(v=>/^(he|iw)([-_]|$)/i.test(v.lang||"")) ||
-         VOICES.find(v=>/(^|[^a-z])(he|iw)([-_]|$)/i.test(v.lang||"")) ||
-         VOICES.find(v=>/hebrew|carmit|עברית/i.test(v.name||"")) || null;
+  const he=VOICES.filter(v=>/^(he|iw)([-_]|$)/i.test(v.lang||"") || /hebrew|carmit|עברית/i.test(v.name||""));
+  // prefer a better-quality voice when the device has one
+  return he.find(v=>/enhanced|premium|google|natural/i.test(v.name||"")) || he[0] || null;
 }
 let __utter=null;     // keep a reference so iOS doesn't GC the utterance mid-speech
-let __ttsTimer=null;
+let __ttsTimer=null, __speakBtn=null, __audioUnlocked=false;
 function ttsStatus(msg){
   const el=$("ttsStatus"); if(!el) return;
   el.textContent=msg; el.classList.remove("hidden");
-  clearTimeout(__ttsTimer); __ttsTimer=setTimeout(()=>el.classList.add("hidden"), 4000);
+  clearTimeout(__ttsTimer); __ttsTimer=setTimeout(()=>el.classList.add("hidden"), 5000);
 }
+// iPhone: speech is silenced by the ring/silent switch unless the page's audio session is "playback".
+// Inside the first tap we switch the session (Safari 17+) and play a tiny silent sound (older iOS).
+function unlockAudio(){
+  if(__audioUnlocked) return; __audioUnlocked=true;
+  try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
+  try{
+    const a=new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
+    a.volume=0; const p=a.play(); if(p&&p.catch) p.catch(()=>{});
+  }catch(e){}
+}
+function setSpeaking(btn,on){ document.querySelectorAll(".speak-btn").forEach(b=>b.classList.remove("speaking")); if(on&&btn) btn.classList.add("speaking"); }
 function speak(text, btn){
-  if(!("speechSynthesis" in window)){ ttsStatus("הדפדפן לא תומך בהקראה"); return; }
-  if(!text){ return; }
+  if(!("speechSynthesis" in window)){ ttsStatus("המכשיר הזה לא תומך בהקראה 🙁"); return; }
+  if(!text) return;
   const synth=window.speechSynthesis;
   try{
-    if(synth.speaking || synth.pending){ try{ synth.cancel(); }catch(e){} } // avoid cancel-swallow on iOS when idle
+    unlockAudio();
+    if(synth.speaking || synth.pending){ try{ synth.cancel(); }catch(e){} } // skip cancel when idle (iOS swallows the next speak)
     if(!VOICES.length) loadVoices();
     const u=new SpeechSynthesisUtterance(text);
-    __utter=u;
-    u.lang="he-IL"; u.rate=0.92;
+    __utter=u; __speakBtn=btn;
+    u.lang="he-IL"; u.rate=0.9; u.pitch=1;
     const v=pickHeVoice(); if(v){ u.voice=v; u.lang=v.lang||"he-IL"; }
     let started=false;
-    u.onstart=()=>{ started=true; if(btn) btn.classList.add("speaking"); ttsStatus("🔊 מקריא… (אם שקט: מתג השתקה/ווליום)"); };
-    u.onend=()=>{ if(btn) btn.classList.remove("speaking"); };
-    u.onerror=(e)=>{ if(btn) btn.classList.remove("speaking"); ttsStatus("שגיאת הקראה: "+((e&&e.error)||"לא ידוע")); };
+    u.onstart=()=>{ started=true; setSpeaking(btn,true); };
+    u.onend=()=>{ if(__utter===u) setSpeaking(null,false); };
+    u.onerror=(e)=>{ if(__utter===u) setSpeaking(null,false); if(e && e.error!=="interrupted" && e.error!=="canceled") ttsStatus("ההקראה לא הצליחה — נסו שוב 🔊"); };
     // iOS/Safari REQUIRE speak() synchronously inside the tap handler — no setTimeout, or it's silently muted.
     synth.speak(u);
     try{ synth.resume(); }catch(e){}
-    ttsStatus("שולח להקראה… קול: "+(v?(v.name):"ברירת מחדל"));
-    setTimeout(()=>{ if(!started && !synth.speaking) ttsStatus("לא התחיל קול — בדוק מתג השתקה בצד האייפון + ווליום"); }, 1200);
-  }catch(e){ ttsStatus("שגיאה: "+(e&&e.message||e)); }
+    setTimeout(()=>{ if(!started && !synth.speaking && __utter===u) ttsStatus(v?"לא שומעים? הגבירו את הווליום 🔊":"לא נמצא קול בעברית במכשיר — אפשר להוסיף בהגדרות ← נגישות ← תוכן מוקרא ← קולות"); }, 1500);
+  }catch(e){ ttsStatus("ההקראה לא הצליחה — נסו שוב 🔊"); }
 }
-function stopSpeech(){ try{ window.speechSynthesis.cancel(); }catch(e){} }
-function speakFromEl(promptId, btn){ speak(questionSpeechText($(promptId).innerHTML), btn); }
+function stopSpeech(){ try{ if(window.speechSynthesis && (speechSynthesis.speaking||speechSynthesis.pending)) speechSynthesis.cancel(); }catch(e){} setSpeaking(null,false); }
+// Button: tap = read, tap again while reading = stop.
+function speakFromEl(promptId, btn, q){
+  if(btn && btn.classList.contains("speaking")){ stopSpeech(); return; }
+  speak(fullSpeechText(q, $(promptId).innerHTML), btn);
+}
+// Auto-read: every new question is read by itself (still inside the tap that opened it, so iOS allows it).
+function autoReadOn(){ try{ return localStorage.getItem("gaya-math-autoread")==="1"; }catch(e){ return false; } }
+function renderAutoReadBtn(){ const b=$("autoReadBtn"); if(!b) return; const on=autoReadOn(); b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false"); b.textContent=on?"🔊 הקראה אוטומטית: פועלת":"🔈 הקראה אוטומטית"; }
+function toggleAutoRead(){ const on=!autoReadOn(); try{ localStorage.setItem("gaya-math-autoread",on?"1":"0"); }catch(e){} renderAutoReadBtn(); if(on) speakFromEl("qprompt",$("speakBtn"),state.current); else stopSpeech(); }
+function maybeAutoRead(promptId, btnId, q){ if(autoReadOn() && q) speak(fullSpeechText(q,$(promptId).innerHTML), $(btnId)); }
 
 /* ========================= Test mode ========================= */
 function openTestDialog(){ $("testDialog").classList.remove("hidden"); }
@@ -1666,6 +1718,7 @@ function renderTestQuestion(){
     inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); submitTestInput(inp);}});
     setTimeout(()=>inp.focus(),30);
   }
+  maybeAutoRead("tPrompt","tSpeakBtn",q);
 }
 function selectTestMC(btn,ci,box){
   const t=state.test; if(t.answered) return; t.answered=true;
@@ -1759,6 +1812,7 @@ function runSelfTests(){
       for(let i=0;i<40;i++){
         let q; try{q=gen(L);}catch(e){console.error("gen threw:",name,L,e);errors++;break;}
         if(!q||!q.prompt){console.error("no prompt:",name,L);errors++;break;}
+        if(i<5){ const sp=fullSpeechText(q,q.prompt); if(!sp || /undefined|NaN|[<>⬜]/.test(sp)){console.error("bad speech text:",name,L,sp);errors++;break;} }
         if(q.type==="mc"){
           const n=q.choices.filter(c=>c.correct).length;
           if(n!==1){console.error("MC needs exactly 1 correct, got",n,"in",name,L,q);errors++;break;}
@@ -1803,8 +1857,9 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("testQuit").onclick=quitTest;
   $("rAgain").onclick=startTest;
   $("rHome").onclick=()=>showOnly("home");
-  $("speakBtn").onclick=()=>speakFromEl("qprompt",$("speakBtn"));
-  $("tSpeakBtn").onclick=()=>speakFromEl("tPrompt",$("tSpeakBtn"));
+  $("speakBtn").onclick=()=>speakFromEl("qprompt",$("speakBtn"),state.current);
+  $("tSpeakBtn").onclick=()=>speakFromEl("tPrompt",$("tSpeakBtn"),state.test&&state.test.questions[state.test.idx]);
+  $("autoReadBtn").onclick=toggleAutoRead; renderAutoReadBtn();
   loadVoices(); try{ window.speechSynthesis.onvoiceschanged=loadVoices; }catch(e){}
   runSelfTests();
 });
