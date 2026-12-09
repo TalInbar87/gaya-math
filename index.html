@@ -109,6 +109,7 @@
     cursor:pointer; text-align:center; transition:transform .08s, border-color .12s, background .12s; min-height:58px;
     display:flex; align-items:center; justify-content:center; color:var(--ink);
   }
+  .choice .choice-svg{width:150px; height:110px; max-width:100%; flex:0 0 auto; margin:0 auto;}
   .choice:hover{border-color:#c3c9f6; background:#fff;}
   .choice:active{transform:scale(.97);}
   .choice.correct{background:var(--good-bg); border-color:var(--good); color:var(--good);}
@@ -332,7 +333,7 @@ function svgAngle(deg,opts){
   if(deg===90){ const q=r*0.8, a1=[d1[0]*q,d1[1]*q], b1=[d2[0]*q,d2[1]*q], c1=[a1[0]+b1[0],a1[1]+b1[1]];
     mark=`<path d="M ${T(a1)} L ${T(c1)} L ${T(b1)}" fill="none" stroke="#e8851a" stroke-width="3"/>`; }
   else mark=`<path d="M ${arc.map(T).join(" L ")}" fill="none" stroke="#e8851a" stroke-width="3"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img"${opts.small?' style="max-height:110px;margin:0 auto"':''}>
+  return `<svg viewBox="0 0 ${W} ${H}" role="img"${opts.small?` width="${W}" height="${H}" class="choice-svg"`:''}>
     <line x1="${T([0,0]).split(" ")[0]}" y1="${T([0,0]).split(" ")[1]}" x2="${T(p1).split(" ")[0]}" y2="${T(p1).split(" ")[1]}" stroke="#1f2a44" stroke-width="${sw}" stroke-linecap="round"/>
     <line x1="${T([0,0]).split(" ")[0]}" y1="${T([0,0]).split(" ")[1]}" x2="${T(p2).split(" ")[0]}" y2="${T(p2).split(" ")[1]}" stroke="#1f2a44" stroke-width="${sw}" stroke-linecap="round"/>
     ${mark}<circle cx="${T([0,0]).split(" ")[0]}" cy="${T([0,0]).split(" ")[1]}" r="4" fill="#1f2a44"/></svg>`;
