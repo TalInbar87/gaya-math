@@ -1028,7 +1028,7 @@ function genDiagonalCount(L){
 function genParallelPairs(L){
   const countKinds=["square","rect","parallelogram","rhombus","trapezoid","rtrapezoid","general"];
     const pairWord=p=>p===0?"אין זוגות של צלעות מקבילות":p===1?"זוג אחד של צלעות מקבילות":"שני זוגות של צלעות מקבילות";
-  if(Math.random()<0.5){
+  if(L==='easy' || Math.random()<0.5){
     const kind=pick(L==='easy'?["square","rect","trapezoid","general"]:countKinds);
     const Q=NAMED_QUADS[kind];
     return {
@@ -1038,14 +1038,17 @@ function genParallelPairs(L){
       note:`במרובע הזה ${pairWord(Q.pairs)}. (צלעות מקבילות — צלעות שלעולם לא נפגשות, גם אם נמשיך אותן.)`
     };
   }
-  const kind=pick(["square","square","rect","rect","rhombus","parallelogram","trapezoid","general"]);
+  // medium/hard only: a square is BOTH a rectangle and a square
+  const kind=pick(["square","rect"]);
   const Q=NAMED_QUADS[kind];
-  const lab = kind==="square"?"ריבוע" : kind==="rect"?"מלבן" : "לא ריבוע ולא מלבן";
+  const lab = kind==="square" ? "גם וגם" : "מלבן";
   return {
-    prompt:`מה <b>השם המדויק ביותר</b> של המרובע?<br>${svgPoly(Q.pts,quadAnnot(Q.pts,pick([1,2])),{dots:false,vb:"-34 -6 368 252"})}<div class="drawhint">הסימן האדום ∟ מסמן זווית ישרה</div>`,
+    prompt:`המרובע הוא מלבן, ריבוע, או גם וגם?<br>${svgPoly(Q.pts,quadAnnot(Q.pts,pick([1,2])),{dots:false,vb:"-34 -6 368 252"})}<div class="drawhint">הסימן האדום ∟ מסמן זווית ישרה</div>`,
     type:"mc",
-    choices:shuffle(["ריבוע","מלבן","לא ריבוע ולא מלבן"]).map(x=>({html:x,correct:x===lab})),
-    note: kind==="square"?"4 זוויות ישרות ו-4 צלעות שוות — ריבוע. (ריבוע הוא גם מלבן, אבל \"ריבוע\" הוא השם המדויק יותר.)" : kind==="rect"?"4 זוויות ישרות, והצלעות הנגדיות שוות (אבל לא כל הארבע) — מלבן." : kind==="rhombus"?"כל הצלעות שוות, אבל אין זוויות ישרות — לכן זה לא ריבוע (ולא מלבן)." : "לא כל הזוויות ישרות — לכן זה לא מלבן ולא ריבוע."
+    choices:["מלבן","ריבוע","גם וגם"].map(x=>({html:x,correct:x===lab})),
+    note: kind==="square"
+      ? "יש לו 4 זוויות ישרות — לכן הוא מלבן, ו-4 צלעות שוות — לכן הוא גם ריבוע. כל ריבוע הוא גם מלבן!"
+      : "יש לו 4 זוויות ישרות — לכן הוא מלבן. הצלעות לא כולן שוות — לכן הוא לא ריבוע."
   };
 }
 function genPerpendicular(L){
