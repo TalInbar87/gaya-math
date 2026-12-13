@@ -101,6 +101,8 @@
   .seq .sep{opacity:.45;}
   .seq .sn{direction:ltr; unicode-bidi:isolate;}
   .seq .term{white-space:nowrap; display:inline-flex; gap:4px;}
+  .seq-in{width:96px; font-size:20px; font-weight:800; text-align:center; direction:ltr; padding:5px 4px; border:2px solid var(--accent); border-radius:10px; background:#fff; color:inherit;}
+  .seq-in.ok{border-color:#1aa85a; background:#e8f7ee;} .seq-in.bad{border-color:#e23b4e; background:#fdecec;}
   .seq .blank{display:inline-block; width:54px; border-bottom:3px solid currentColor; align-self:flex-end; margin-bottom:6px;}
   svg{max-width:100%; height:auto; display:block; margin:12px auto;}
   #qbody svg, .qprompt svg{max-height:230px;}
@@ -584,20 +586,31 @@ function genCompare(L){
 function genSequence(L){
   const step=pick(lv(L,[10,20,50,100],[100,250,500,1000],[1000,2500,5000,10000,20000]));
   const dir = L==='easy'?1:(L==='hard'?pick([1,-1]):pick([1,1,-1]));
-  const len=4;
-  const start = dir>0 ? rint(2,60)*step : rint(len+3,60)*step;
+  // easy: 4 numbers + 1 blank at the end; medium: 4 + 2 blanks at the end;
+  // hard: 7 numbers with 3 blanks anywhere (two neighbours always stay visible, so the jump can be found)
+  const len = L==='easy'?5:(L==='hard'?7:6);
+  let blanks;
+  if(L==='easy') blanks=[4];
+  else if(L==='hard'){
+    do{ blanks=shuffle([0,1,2,3,4,5,6]).slice(0,3).sort((x,y)=>x-y); }
+    while(![0,1,2,3,4,5].some(i=>!blanks.includes(i)&&!blanks.includes(i+1)));
+  } else blanks=[len-2,len-1];
+  const start = dir>0 ? rint(2,60)*step : rint(len+2,60)*step;
   const terms=[]; for(let i=0;i<len;i++) terms.push(start+dir*step*i);
-  const answer=start+dir*step*len;
   const sep='<span class="sep">,</span>';
-  // math order: left to right, the blank at the far right
-  // each term carries its own comma, so a line never starts with an orphan separator
-  const shown=terms.map(t=>`<span class="term"><span class="sn">${fmt(t)}</span>${sep}</span>`).join("")+'<span class="blank" aria-label="השלימו"></span>';
-  return {
-    prompt:`השלימו את הסדרה:<br><span class="seq">${shown}</span>`,
-    type:"input",
-    answer:answer,
-    note:`הקפיצה היא ${dir<0?"ירידה":"עלייה"} של ${fmt(step)} בכל פעם.`
-  };
+  // math order: left to right. Each term carries its own comma, so a line never starts with an orphan separator.
+  const shown=terms.map((t,i)=>{
+    const cell = blanks.includes(i)
+      ? (L==='easy' ? '<span class="blank" aria-label="השלימו"></span>'
+                    : `<input class="seq-in" type="text" inputmode="numeric" autocomplete="off" aria-label="מספר חסר ${blanks.indexOf(i)+1}">`)
+      : `<span class="sn">${fmt(t)}</span>`;
+    return `<span class="term">${cell}${i<len-1?sep:""}</span>`;
+  }).join("");
+  const note=`הקפיצה היא ${dir<0?"ירידה":"עלייה"} של ${fmt(step)} בכל פעם.`;
+  const prompt=`השלימו את הסדרה:<br><span class="seq">${shown}</span>`;
+  if(L==='easy') return {prompt, type:"input", answer:terms[4], note};
+  return {prompt, type:"multi", answers:blanks.map(i=>terms[i]),
+    note:note+` הסדרה המלאה: <span class="ltr">${terms.map(fmt).join(", ")}</span>`};
 }
 function genExpanded(L){
   const min=lv(L,1000,10000,100000), max=lv(L,9999,99999,999999);
@@ -776,6 +789,175 @@ function genWordDiv(L){
   const [a,aDef,b,bDef]=pick([["ורדים","הוורדים","חמניות","החמניות"],["עצי לימון","עצי הלימון","עצי תפוז","עצי התפוז"],["שתילי עגבניות","שתילי העגבניות","שתילי מלפפונים","שתילי המלפפונים"]]);
   return {prompt:`בגינה שתלו ${fmt(X)} ${a}.<br>מספר ${bDef} קטן פי ${TIMES[k]} ממספר ${aDef}.<br>כמה ${b} שתלו?`,type:"input",answer:q,
     note:`"קטן פי ${TIMES[k]}" — מחלקים ב-${k}: ${fmt(X)} : ${k} = ${fmt(q)}.`};
+}
+
+/* ---- Order of operations (סדר פעולות חשבון) ---- */
+// Tokens: numbers and "+","−","×",":","(",")". Reduce step by step: innermost parentheses first,
+// then × and : from left to right, then + and − from left to right. Returns {value, steps} or null
+// when a step goes below zero or a division is not exact (not 4th-grade friendly).
+const OP_SYM={"+":"+","−":"−","×":"×",":":":"};
+function applyOp(a,op,b){
+  if(op==="+") return a+b;
+  if(op==="−") return a-b;
+  if(op==="×") return a*b;
+  if(op===":") return (b!==0 && a%b===0) ? a/b : NaN;
+  return NaN;
+}
+function evalSteps(tokens){
+  const steps=[];
+  function flat(ts){   // no parentheses inside
+    ts=ts.slice();
+    for(const group of [["×",":"],["+","−"]]){
+      let i=ts.findIndex((t,k)=>k%2===1 && group.includes(t));
+      while(i!==-1){
+        const v=applyOp(ts[i-1],ts[i],ts[i+1]);
+        if(!Number.isInteger(v) || v<0) return null;
+        steps.push(`${fmt(ts[i-1])} ${ts[i]} ${fmt(ts[i+1])} = ${fmt(v)}`);
+        ts.splice(i-1,3,v);
+        i=ts.findIndex((t,k)=>k%2===1 && group.includes(t));
+      }
+    }
+    return ts.length===1 ? ts[0] : null;
+  }
+  let ts=tokens.slice();
+  while(ts.includes("(")){
+    const close=ts.indexOf(")"), open=ts.lastIndexOf("(",close);
+    if(open<0||close<0) return null;
+    const v=flat(ts.slice(open+1,close)); if(v===null) return null;
+    ts.splice(open,close-open+1,v);
+  }
+  const value=flat(ts);
+  return value===null ? null : {value, steps};
+}
+function exprHTML(tokens){
+  return tokens.map(t=>typeof t==="number"?fmt(t):t).join(" ").replace(/\( /g,"(").replace(/ \)/g,")");
+}
+const OPS_NOTE="סדר פעולות: קודם סוגריים, אחר כך כפל וחילוק, ובסוף חיבור וחיסור — משמאל לימין.";
+// expression templates, by level (each returns a token array; evalSteps filters out bad ones)
+const OPS_T={
+  easy:[
+    ()=>[rint(2,20),"+",rint(2,9),"×",rint(2,9)],
+    ()=>{const b=rint(2,9),c=rint(2,5); return [b*c+rint(1,20),"−",b,"×",c];},
+    ()=>{const b=rint(2,9); return [b*rint(2,9),":",b,"+",rint(1,20)];},
+    ()=>["(",rint(2,9),"+",rint(1,9),")","×",rint(2,9)],
+    ()=>{const a=rint(30,90); return [a,"−","(",rint(10,25),"−",rint(2,9),")"];},
+    ()=>[rint(30,90),"−",rint(5,20),"−",rint(2,9)],
+  ],
+  med:[
+    ()=>[rint(2,9),"×",rint(2,9),"+",rint(2,9),"×",rint(2,9)],
+    ()=>{const b=rint(2,9),d=rint(2,9); return [b*rint(2,9),":",b,"+",d*rint(2,9),":",d];},
+    ()=>{const b=rint(2,9),k=rint(2,9); return [k+rint(1,30),"−",b*k,":",b];},
+    ()=>[rint(2,20),"+","(",rint(10,20),"−",rint(2,9),")","×",rint(2,5)],
+    ()=>{const c=rint(2,9),k=rint(2,9),b=rint(2,20); return ["(",b+c*k,"−",b,")",":",c];},
+    ()=>{const a=rint(40,99),b=rint(10,30),c=rint(2,9); return [a,"−","(",b,"+",c,")"];},
+    ()=>{const a=rint(40,99),b=rint(10,30),c=rint(2,9); return [a,"−",b,"+",c];},
+    ()=>[rint(10,30),"+",rint(2,9),"×","(",rint(8,15),"−",rint(2,7),")"],
+  ],
+  hard:[
+    ()=>[rint(2,20),"+",rint(2,9),"×","(",rint(10,20),"−",rint(2,9),")"],
+    ()=>{const d=rint(2,9),k=rint(3,9),b=rint(1,d*k-1); return [k+rint(5,60),"−","(",b,"+",d*k-b,")",":",d];},
+    ()=>{const c=rint(2,9); return [rint(2,9),"×",rint(10,30),"−",c*rint(2,9),":",c,"+",rint(1,20)];},
+    ()=>{const c=rint(2,9); return [rint(100,400),"−",rint(10,30),"×",rint(2,9),"+",c*rint(2,9),":",c];},
+    ()=>{const d=rint(2,8); return [rint(2,9),"+",rint(2,9),"×","(",rint(10,20),"+",d*rint(2,5),":",d,")"];},
+    ()=>["(",rint(2,9),"+",rint(2,9),")","×","(",rint(10,20),"−",rint(2,9),")"],
+  ]
+};
+function opsTemplates(L){ return L==="easy"?OPS_T.easy : L==="hard"?OPS_T.hard : L==="medp"?OPS_T.med.concat(OPS_T.hard) : OPS_T.med; }
+function goodExpr(L){
+  for(let i=0;i<200;i++){
+    const t=pick(opsTemplates(L))(); const r=evalSteps(t);
+    if(r && r.value<=1000) return {t,r};
+  }
+  const t=[rint(2,20),"+",rint(2,9),"×",rint(2,9)]; return {t,r:evalSteps(t)};
+}
+// 1) compute the value
+function genOrderOps(L){
+  const {t,r}=goodExpr(L);
+  return {prompt:`פתרו לפי סדר הפעולות:<br><span class="expr ltr">${exprHTML(t)} =</span>`,type:"input",answer:r.value,
+    note:`${r.steps.join(" ← ")}. ${OPS_NOTE}`};
+}
+// 2) fill the missing number (the exercise has parentheses)
+function genOrderMissing(L){
+  const big=L==="easy"?9:(L==="hard"?20:12);
+  for(let i=0;i<200;i++){
+    const v=rint(2,big), a=rint(2,9), b=rint(1,9), k=rint(2,9);
+    const forms=[
+      {t:[v,"×","(",a,"+",b,")"], bi:0},
+      {t:["(",a*k,":",a,")","×",v], bi:6},
+      {t:[a*b+rint(1,30),"−","(",a,"×",b,")"], bi:0},
+      {t:[(a+b)*v,":","(",a,"+",b,")"], bi:0},
+      {t:["(",v+b,"−",b,")","×",a], bi:1},
+    ];
+    const f=pick(forms), r=evalSteps(f.t);
+    if(!r || r.value<1 || r.value>500) continue;
+    const shown=f.t.map((x,j)=>j===f.bi?"⬜":x);
+    return {prompt:`השלימו את המספר החסר:<br><span class="expr ltr">${exprHTML(shown)} = ${fmt(r.value)}</span>`,type:"input",answer:f.t[f.bi],
+      note:`${exprHTML(f.t)} = ${fmt(r.value)}: ${r.steps.join(" ← ")}.`};
+  }
+  return genOrderOps(L);
+}
+// 3) where do the parentheses go? (MC: the same numbers with different parentheses)
+function parenOptions(nums,ops){
+  const n=nums.length, out=[];
+  const plain=[]; nums.forEach((x,i)=>{ plain.push(x); if(i<ops.length) plain.push(ops[i]); });
+  for(let s=0;s<n;s++) for(let e=s+1;e<n;e++){
+    if(s===0 && e===n-1) continue;   // around everything = no parentheses
+    const t=[]; nums.forEach((x,i)=>{ if(i===s) t.push("("); t.push(x); if(i===e) t.push(")"); if(i<ops.length) t.push(ops[i]); });
+    out.push(t);
+  }
+  return {plain,out};
+}
+function genAddParens(L){
+  const n = L==="easy" ? 3 : 4;
+  for(let tries=0;tries<400;tries++){
+    const nums=[], ops=[];
+    for(let i=0;i<n;i++) nums.push(rint(1,L==="easy"?9:12));
+    for(let i=0;i<n-1;i++) ops.push(pick(["+","−","×",":"]));
+    if(!ops.some(o=>o==="×"||o===":") || !ops.some(o=>o==="+"||o==="−")) continue;   // mix of levels, so parentheses matter
+    const {plain,out}=parenOptions(nums,ops);
+    const p=evalSteps(plain); if(!p) continue;
+    const vals=out.map(t=>{const r=evalSteps(t); return r?r.value:null;});
+    const goodIdx=vals.map((v,i)=>i).filter(i=>vals[i]!==null && vals[i]!==p.value && vals[i]<=200);
+    if(!goodIdx.length) continue;
+    const ci=pick(goodIdx), target=vals[ci];
+    if(vals.filter(v=>v===target).length!==1) continue;   // only one placement gives the target
+    // wrong options: placements that give a different number (not the target, and not the same as no parentheses)
+    const wrong=shuffle(out.filter((t,i)=>i!==ci && vals[i]!==target && vals[i]!==p.value)).slice(0,2);
+    if(L!=="easy" && wrong.length<2) continue;
+    const choices=shuffle([
+      {html:`<span class="expr ltr">${exprHTML(out[ci])}</span>`,correct:true},
+      ...wrong.map(t=>({html:`<span class="expr ltr">${exprHTML(t)}</span>`,correct:false})),
+      {html:`<span class="expr ltr">${exprHTML(plain)}</span> <small>(בלי סוגריים)</small>`,correct:false}
+    ]);
+    const r=evalSteps(out[ci]);
+    return {prompt:`איפה צריך לשים סוגריים כדי שהתרגיל יהיה נכון?<br><span class="expr ltr">${exprHTML(plain)} = ${fmt(target)}</span>`,type:"mc",choices,
+      note:`${exprHTML(out[ci])} = ${fmt(target)}: ${r.steps.join(" ← ")}. בלי סוגריים יוצא ${fmt(p.value)}.`};
+  }
+  return genOrderOps(L);
+}
+// 4) word problem — circle the matching exercise
+const GIRLS=["נועה","מאיה","תמר","שירה","הילה"];
+function genChooseExpression(L){
+  const kid=pick(KIDS), girl=pick(GIRLS);
+  const small=L==="easy", hard=L==="hard";
+  const k=rint(2,small?5:9), m=rint(2,small?5:9);
+  const scale=hard?pick([1,10]):1;
+  const stories=[
+    ()=>{const a=k*scale,b=m; return {text:`ל${kid} יש ${b} קופסאות, ובכל קופסה ${fmt(a)} עפרונות.<br>איזה תרגיל מתאר כמה עפרונות יש ל${kid}?`,a:b,b:a,op:"×",why:`${b} קופסאות של ${fmt(a)} — כפל.`};},
+    ()=>{const per=k*scale,n=m,t=per*n; return {text:`${girl} חילקה ${fmt(t)} מדבקות שווה בשווה בין ${n} חברות.<br>איזה תרגיל מתאר כמה מדבקות קיבלה כל חברה?`,a:t,b:n,op:":",why:`חלוקה שווה בשווה — חילוק: ${fmt(t)} : ${n}.`};},
+    ()=>{const g=k,n=m*scale,t=g*n; return {text:`בחוג יש ${fmt(t)} ילדים, ומחלקים אותם לקבוצות של ${g} ילדים.<br>איזה תרגיל מתאר כמה קבוצות יהיו?`,a:t,b:g,op:":",why:`כמה קבוצות של ${g} יש ב-${fmt(t)} — חילוק.`};},
+    ()=>{const a=rint(20,90)*scale,b=rint(5,19)*scale; return {text:`בספרייה היו ${fmt(a)} ספרים, והגיעו עוד ${fmt(b)} ספרים.<br>איזה תרגיל מתאר כמה ספרים יש עכשיו?`,a,b,op:"+",why:`הגיעו עוד — חיבור.`};},
+    ()=>{const a=rint(30,90)*scale,b=rint(5,25)*scale; return {text:`ל${girl} היו ${fmt(a)} גולות, והיא נתנה לחברה ${fmt(b)} גולות.<br>איזה תרגיל מתאר כמה גולות נשארו?`,a,b,op:"−",why:`נתנה ונשאר פחות — חיסור.`};},
+    ()=>{const a=k*scale,t=m; return {text:`ל${girl} יש ${fmt(a)} שקלים, ולאחיה יש פי ${t} יותר.<br>איזה תרגיל מתאר כמה שקלים יש לאח?`,a,b:t,op:"×",why:`פי ${t} יותר — כפל.`};},
+  ];
+  const s=pick(stories)();
+  const ex=(a,op,b)=>`<span class="expr ltr">${fmt(a)} ${op} ${fmt(b)}</span>`;
+  const correct=ex(s.a,s.op,s.b);
+  const pool=[ex(s.a,"×",s.b),ex(s.a,"+",s.b),ex(s.a,"−",s.b),ex(s.a,":",s.b),ex(s.b,":",s.a),ex(s.b,"−",s.a)]
+    .filter(h=>h!==correct);
+  const choices=shuffle([{html:correct,correct:true},...shuffle(uniq(pool)).slice(0,3).map(h=>({html:h,correct:false}))]);
+  const v=applyOp(s.a,s.op,s.b);
+  return {prompt:s.text,type:"mc",choices,note:`${s.why} ${fmt(s.a)} ${s.op} ${fmt(s.b)} = ${fmt(v)}.`};
 }
 
 /* ---- Topic 3: fractions ---- */
@@ -1228,11 +1410,13 @@ const TOPICS={
       {id:"order",name:"השוואה, סדרות וציר מספרים",gens:[genCompare,genSequence,genNumberLine]},
       {id:"addsub",name:"חיבור וחיסור עם ובלי המרה",gens:[genAddSub]}
     ]},
-  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"לוח הכפל, כפל וחילוק ב-10/100/1,000 ובעשרות ומאות שלמות",
+  multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"לוח הכפל, ב-10/100/1,000, בעשרות ומאות שלמות, סדר פעולות ובעיות",
     subs:[
       {id:"tt",name:"לוח הכפל",gens:[genTimesTable]},
       {id:"mul10",name:"כפל וחילוק ב-10, 100 ו-1,000",gens:[genMulPowers,genCompareProducts,genDivPowers,genFindMissing,genHowMany]},
-      {id:"mulwhole",name:"כפל וחילוק בעשרות ובמאות שלמות",gens:[genMulWhole,genMulTensMethod,genDivWhole,genDivByTens,genWordMul,genWordDiv]}
+      {id:"mulwhole",name:"כפל וחילוק בעשרות ובמאות שלמות",gens:[genMulWhole,genMulTensMethod,genDivWhole,genDivByTens]},
+      {id:"word",name:"בעיות מילוליות",gens:[genWordMul,genWordDiv,genChooseExpression,genChooseExpression]},
+      {id:"order",name:"סדר פעולות חשבון",gens:[genOrderOps,genOrderOps,genOrderMissing,genAddParens]}
     ]},
   fractions:{title:"שברים",emoji:"🍕",color:"#d97706",desc:"שבר כחלק משלם, השוואה, הרכבת השלם, השוואה בהשלמה לשלם",
     subs:[
@@ -1312,7 +1496,7 @@ function buildLevelSel(){
 }
 
 // a question's identity: its prompt text (+ answer). Used to avoid repeats within one topic session.
-function qKey(q){ return q.prompt+"|"+(q.answer!==undefined?q.answer:"")+"|"+(q.start!==undefined?q.start:""); }
+function qKey(q){ return q.prompt+"|"+(q.answer!==undefined?q.answer:"")+"|"+(q.answers?q.answers.join(","):"")+"|"+(q.start!==undefined?q.start:""); }
 // draw a fresh question from gens that is not in `seen`.
 // strict=true → return null when the pool is exhausted (practice shows a "finished" notice); otherwise allow a repeat.
 function freshQuestion(gens,level,seen,reject,strict){
@@ -1397,6 +1581,11 @@ function nextQuestion(){
     });
   }else if(q.type==="diagonals"){
     renderDiagonals(q);
+  }else if(q.type==="multi"){
+    body.innerHTML=`<div class="inrow"><button class="btn btn-primary" id="checkBtn">בדיקה ✓</button></div>`;
+    const ins=[...$("qprompt").querySelectorAll(".seq-in")];
+    $("checkBtn").onclick=()=>answerMulti(ins);
+    wireMultiInputs(ins, ()=>{ if(!state.answered) answerMulti(ins); else nextQuestion(); });
   }else{
     body.innerHTML=`<div class="inrow">
         <input class="ans-input" id="ansInput" type="text" inputmode="numeric" autocomplete="off" placeholder="?">
@@ -1426,6 +1615,31 @@ function answerInput(inp){
   inp.disabled=true; $("checkBtn").disabled=true;
   const ok=Number(raw)===Number(state.current.answer);
   finish(ok, fmt(Number(state.current.answer)));
+}
+
+// several blanks (e.g. a sequence with 2–3 missing numbers): Enter moves to the next empty box, then checks
+function wireMultiInputs(ins, onDone){
+  ins.forEach((inp,i)=>inp.addEventListener("keydown",e=>{
+    if(e.key!=="Enter") return; e.preventDefault();
+    const next=ins.find((x,j)=>j>i && !x.value.trim()) || ins.find(x=>!x.value.trim());
+    if(next && !next.disabled) next.focus(); else onDone();
+  }));
+  setTimeout(()=>{ if(ins[0]) ins[0].focus(); },30);
+}
+function readMulti(ins){
+  const vals=ins.map(x=>(x.value||"").replace(/[,\s]/g,""));
+  const empty=ins.find((x,i)=>vals[i]==="");
+  if(empty){ empty.focus(); return null; }
+  return vals.map(Number);
+}
+function markMulti(ins,vals,answers){ ins.forEach((x,i)=>{ x.disabled=true; x.classList.add(vals[i]===Number(answers[i])?"ok":"bad"); }); }
+function answerMulti(ins){
+  if(state.answered) return;
+  const vals=readMulti(ins); if(!vals) return;
+  state.answered=true; $("checkBtn").disabled=true;
+  const ans=state.current.answers;
+  markMulti(ins,vals,ans);
+  finish(vals.every((v,i)=>v===Number(ans[i])), ans.map(fmt).join(", "));
 }
 
 /* interactive: draw all diagonals from the marked vertex — drag a real line (mouse / finger); tapping a vertex also works */
@@ -1552,6 +1766,8 @@ function questionSpeechText(promptHTML, isChoice){
     f.replaceWith(document.createTextNode(" "+fracSpeech(num,den)+" "));
   });
   div.querySelectorAll(".seq .sep").forEach(x=>x.replaceWith(document.createTextNode(", ")));
+  div.querySelectorAll(".seq-in").forEach(x=>x.replaceWith(document.createTextNode(" משבצת ")));
+  div.querySelectorAll(".expr").forEach(x=>{ x.textContent=x.textContent.replace(/\(/g," פותחים סוגריים, ").replace(/\)/g," סוגרים סוגריים, "); });
   div.querySelectorAll(".seq .blank").forEach(x=>x.replaceWith(document.createTextNode(". ומה המספר הבא? ")));
   div.querySelectorAll("svg").forEach(s=>s.remove()); // visuals aren't spoken
   let t=(div.textContent||"").trim();
@@ -1801,6 +2017,11 @@ function renderTestQuestion(){
       b.onclick=()=>selectTestMC(b,ci,box);
       box.appendChild(b);
     });
+  }else if(q.type==="multi"){
+    body.innerHTML='<div class="inrow"><button class="btn btn-primary" id="tCheck">אישור ✓</button></div>';
+    const ins=[...$("tPrompt").querySelectorAll(".seq-in")];
+    $("tCheck").onclick=()=>submitTestMulti(ins);
+    wireMultiInputs(ins, ()=>submitTestMulti(ins));
   }else{
     body.innerHTML='<div class="inrow"><input class="ans-input" id="tInput" type="text" inputmode="numeric" autocomplete="off" placeholder="?"><button class="btn btn-primary" id="tCheck">אישור ✓</button></div>';
     const inp=$("tInput"), btn=$("tCheck");
@@ -1825,6 +2046,14 @@ function submitTestInput(inp){
   t.answered=true; inp.disabled=true; const cb=$("tCheck"); if(cb) cb.disabled=true;
   const q=t.questions[t.idx];
   t.answers[t.idx]={topic:q._topic, correct:Number(raw)===Number(q.answer), given:fmt(Number(raw))};
+  showTestNext();
+}
+function submitTestMulti(ins){
+  const t=state.test; if(t.answered) return;
+  const vals=readMulti(ins); if(!vals) return;
+  t.answered=true; ins.forEach(x=>x.disabled=true); const cb=$("tCheck"); if(cb) cb.disabled=true;
+  const q=t.questions[t.idx];
+  t.answers[t.idx]={topic:q._topic, correct:vals.every((v,i)=>v===Number(q.answers[i])), given:vals.map(fmt).join(", ")};
   showTestNext();
 }
 function showTestNext(){
@@ -1857,7 +2086,7 @@ function renderMistakes(){
   let h='<h3 class="mist-title">📋 בואו נבין את הטעויות ('+items.length+')</h3>';
   items.forEach(({q,i,a})=>{
     const tp=TOPICS[q._topic];
-    const right = q.type==="mc" ? (q.choices.find(c=>c.correct)||{}).html : fmt(Number(q.answer));
+    const right = q.type==="mc" ? (q.choices.find(c=>c.correct)||{}).html : q.type==="multi" ? q.answers.map(fmt).join(", ") : fmt(Number(q.answer));
     const given = a.given!==undefined ? a.given : '<i>לא נענתה</i>';
     h+='<div class="mist">'
       +'<div class="tsec" style="color:'+tp.color+'">'+tp.emoji+' '+tp.title+' · שאלה '+(i+1)+' במבחן</div>'
@@ -1868,6 +2097,7 @@ function renderMistakes(){
       +'</div>';
   });
   box.innerHTML=h;
+  box.querySelectorAll("input").forEach(x=>{ x.disabled=true; x.value=""; });   // blanks inside a reviewed prompt
 }
 function renderResults(correct,total,pct,byTopic,timeUp){
   showOnly("results");
@@ -1911,6 +2141,10 @@ function runSelfTests(){
         }else if(q.type==="input"){
           if(!Number.isFinite(Number(q.answer))){console.error("input answer not finite:",name,L,q.answer);errors++;break;}
           if(q.answer<0){console.error("negative answer:",name,L,q.answer);errors++;break;}
+        }else if(q.type==="multi"){
+          const boxes=(q.prompt.match(/class="seq-in"/g)||[]).length;
+          if(!Array.isArray(q.answers)||!q.answers.length||boxes!==q.answers.length){console.error("multi: answers/boxes mismatch:",name,L,q.answers,boxes);errors++;break;}
+          if(q.answers.some(a=>!Number.isInteger(a)||a<0)){console.error("multi: bad answer:",name,L,q.answers);errors++;break;}
         }else if(q.type==="diagonals"){
           if(!Array.isArray(q.poly)||q.poly.length<4){console.error("diagonals: bad poly:",name,L,q.poly);errors++;break;}
           if(typeof q.start!=="number"||q.start<0||q.start>=q.poly.length){console.error("diagonals: bad start:",name,L,q.start);errors++;break;}
