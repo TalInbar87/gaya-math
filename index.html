@@ -95,13 +95,17 @@
   .qprompt{font-size:21px; font-weight:800; margin-bottom:22px; text-align:center; letter-spacing:-.2px;}
   .qprompt b{color:var(--accent);}
   .expr{font-size:clamp(20px,6.5vw,29px); font-weight:800;}
-  .seq{direction:ltr; unicode-bidi:isolate; display:inline-flex; flex-wrap:wrap; justify-content:center;
-    align-items:center; gap:6px 12px; font-size:clamp(18px,6vw,29px); font-weight:800; max-width:100%; line-height:1.5;}
+  /* Sequence: one row on wide screens (font shrinks to fit); on phones a regular grid of 3 per row, read left→right */
+  .qprompt, .mist-q{container-type:inline-size;}
+  .seq{direction:ltr; unicode-bidi:isolate; display:inline-grid; grid-template-columns:repeat(var(--n,5),1fr);
+    justify-content:center; align-items:center; gap:10px 8px; font-weight:800; line-height:1.4;
+    font-size:clamp(14px, calc(100cqi / (var(--n,5) * 5.6)), 27px); margin-top:6px;}
+  @container (max-width:560px){ .seq{grid-template-columns:repeat(3,1fr); font-size:clamp(15px, calc(100cqi / 17), 22px);} }
   .cmp-q{font-size:26px; font-weight:800; min-width:30px; text-align:center;}
   .seq .sep{opacity:.45;}
   .seq .sn{direction:ltr; unicode-bidi:isolate;}
-  .seq .term{white-space:nowrap; display:inline-flex; gap:4px;}
-  .seq-in{width:96px; font-size:20px; font-weight:800; text-align:center; direction:ltr; padding:5px 4px; border:2px solid var(--accent); border-radius:10px; background:#fff; color:inherit;}
+  .seq .term{white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:.15em;}
+  .seq-in{width:5.2em; font-size:1em; font-weight:800; text-align:center; direction:ltr; padding:5px 4px; border:2px solid var(--accent); border-radius:10px; background:#fff; color:inherit;}
   .seq-in.ok{border-color:#1aa85a; background:#e8f7ee;} .seq-in.bad{border-color:#e23b4e; background:#fdecec;}
   .seq .blank{display:inline-block; width:54px; border-bottom:3px solid currentColor; align-self:flex-end; margin-bottom:6px;}
   svg{max-width:100%; height:auto; display:block; margin:12px auto;}
@@ -589,13 +593,13 @@ function genSequence(L){
   const step=pick(lv(L,[5,10,20,25,50,100],[5,10,15,25,50,100,250,500],[15,25,50,75,125,250,500,1000,2500]));
   const dir = L==='easy'?1:(L==='hard'?pick([1,-1]):pick([1,1,-1]));
   // easy: 4 numbers + 1 blank at the end; medium: 4 + 2 blanks at the end;
-  // hard: 7 numbers with 3 blanks anywhere (two neighbours always stay visible, so the jump can be found)
-  const len = L==='easy'?5:(L==='hard'?7:6);
+  // hard: 6 numbers with 3 blanks anywhere (two neighbours always stay visible, so the jump can be found)
+  const len = L==='easy'?5:6;
   let blanks;
   if(L==='easy') blanks=[4];
   else if(L==='hard'){
-    do{ blanks=shuffle([0,1,2,3,4,5,6]).slice(0,3).sort((x,y)=>x-y); }
-    while(![0,1,2,3,4,5].some(i=>!blanks.includes(i)&&!blanks.includes(i+1)));
+    do{ blanks=shuffle([0,1,2,3,4,5]).slice(0,3).sort((x,y)=>x-y); }
+    while(![0,1,2,3,4].some(i=>!blanks.includes(i)&&!blanks.includes(i+1)));
   } else blanks=[len-2,len-1];
   const lo=lv(L,100,1000,10000), hi=lv(L,9999,99999,899999);
   let start;
@@ -618,7 +622,7 @@ function genSequence(L){
     return `<span class="term">${cell}${i<len-1?sep:""}</span>`;
   }).join("");
   const note=`הקפיצה היא ${dir<0?"ירידה":"עלייה"} של ${fmt(step)} בכל פעם.`;
-  const prompt=`השלימו את הסדרה:<br><span class="seq">${shown}</span>`;
+  const prompt=`השלימו את הסדרה:<br><span class="seq" style="--n:${len}">${shown}</span>`;
   if(L==='easy') return {prompt, type:"input", answer:terms[4], note};
   return {prompt, type:"multi", answers:blanks.map(i=>terms[i]),
     note:note+` הסדרה המלאה: <span class="ltr">${terms.map(fmt).join(", ")}</span>`};
