@@ -209,7 +209,7 @@
     </div>
     <button class="testmode-btn" id="testModeBtn">
       <span class="tm-ico">📝</span>
-      <span>מצב מבחן<span class="tm-sub">20 שאלות · 45 דקות · ציון סופי</span></span>
+      <span>מצב מבחן<span class="tm-sub">25 שאלות · 55 דקות · ציון סופי</span></span>
     </button>
     <div class="grid" id="topicGrid"></div>
   </section>
@@ -275,7 +275,7 @@
   <div class="modal-overlay hidden" id="testDialog">
     <div class="modal">
       <h3>📝 מצב מבחן</h3>
-      <p>במצב מבחן תקבלו 5 שאלות מכל נושא (סה״כ 20 שאלות) — נושא אחרי נושא, ובכל נושא דרגת הקושי עולה (קל → קשה).<br>משך הזמן: 45 דקות.</p>
+      <p>במצב מבחן תקבלו 5 שאלות מכל נושא, ועוד 5 בעיות מילוליות בסוף (סה״כ 25 שאלות) — נושא אחרי נושא, ובכל נושא דרגת הקושי עולה (קל → קשה).<br>משך הזמן: 55 דקות.</p>
       <div class="modal-actions">
         <button class="btn btn-primary" id="testStart">בואו נתחיל! 🚀</button>
         <button class="btn btn-ghost" id="testCancel">ביטול</button>
@@ -998,6 +998,36 @@ function genFractionOfWhole(L){
     choices:shuffle(arr).map(x=>{const [p,q]=x.split("/");return {html:fracHTML(p,q),correct:x===correct};})
   };
 }
+// word problems with addition / subtraction up to a million (original stories). Hard: two steps.
+function genWordAddSub(L){
+  const max=Math.round(lv(L,9999,99999,999999)), lo=Math.round(max/10);
+  const two = L==='hard' || (L==='medp' && Math.random()<0.5);
+  if(two){
+    const a=rint(Math.round(max*0.5),Math.round(max*0.8)), b=rint(Math.round(lo*0.3),lo), c=rint(Math.round(lo*0.3),lo);
+    if(Math.random()<0.5){
+      const ans=a+b-c;
+      return {prompt:`בספרייה העירונית היו ${fmt(a)} ספרים.<br>השנה קנו ${fmt(b)} ספרים חדשים, ו-${fmt(c)} ספרים ישנים נמסרו לתרומה.<br>כמה ספרים יש עכשיו בספרייה?`,type:"input",answer:ans,
+        note:`קודם מוסיפים את החדשים: ${fmt(a)} + ${fmt(b)} = ${fmt(a+b)}. אחר כך מורידים את מה שנתרם: ${fmt(a+b)} − ${fmt(c)} = ${fmt(ans)}.`};
+    }
+    const ans=a-b-c;
+    return {prompt:`בעיר מסוימת גרים ${fmt(a)} תושבים.<br>${fmt(b)} מהם ילדים, ${fmt(c)} מהם בני נוער, וכל השאר מבוגרים.<br>כמה מבוגרים גרים בעיר?`,type:"input",answer:ans,
+      note:`ילדים ובני נוער יחד: ${fmt(b)} + ${fmt(c)} = ${fmt(b+c)}. המבוגרים הם השאר: ${fmt(a)} − ${fmt(b+c)} = ${fmt(ans)}.`};
+  }
+  const kind=pick(["sum","left","more"]);
+  if(kind==="sum"){
+    const a=rint(lo,Math.round(max*0.45)), b=rint(lo,Math.round(max*0.45)), ans=a+b;
+    return {prompt:`במוזיאון המדע ביקרו בחודש הראשון ${fmt(a)} מבקרים, ובחודש השני ${fmt(b)} מבקרים.<br>כמה מבקרים ביקרו במוזיאון בשני החודשים יחד?`,type:"input",answer:ans,
+      note:`מחברים: ${fmt(a)} + ${fmt(b)} = ${fmt(ans)}.`};
+  }
+  if(kind==="left"){
+    const a=rint(Math.round(max*0.5),max), b=rint(lo,a-lo), ans=a-b;
+    return {prompt:`למפעל המיצים הגיעו ${fmt(a)} בקבוקים ריקים.<br>עד הצהריים מילאו ${fmt(b)} בקבוקים.<br>כמה בקבוקים עוד צריך למלא?`,type:"input",answer:ans,
+      note:`מחסרים: ${fmt(a)} − ${fmt(b)} = ${fmt(ans)}.`};
+  }
+  const a=rint(Math.round(max*0.5),max), b=rint(lo,a-lo), ans=a-b;
+  return {prompt:`בפארק השעשועים נמכרו בקיץ ${fmt(a)} כרטיסים, ובחורף ${fmt(b)} כרטיסים.<br>בכמה כרטיסים יותר נמכרו בקיץ?`,type:"input",answer:ans,
+    note:`"בכמה יותר" — מחסרים את הקטן מהגדול: ${fmt(a)} − ${fmt(b)} = ${fmt(ans)}.`};
+}
 // workbook topic 1: numerator / denominator
 function genNumDen(L){
   const d=rint(2,lv(L,6,8,10)), n=rint(1,d-1);
@@ -1419,11 +1449,12 @@ function genDiagonalDraw(L){
 
 /* ========================= Topics config ========================= */
 const TOPICS={
-  numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f46e5",desc:"ערך המקום, השוואה, סדרות, ציר, חיבור וחיסור",
+  numbers:{title:"מספרים עד מיליון",emoji:"🔢",color:"#4f46e5",desc:"ערך המקום, השוואה, סדרות, ציר, חיבור וחיסור ובעיות",
     subs:[
       {id:"place",name:"ייצוגים וערך של ספרה",gens:[genPlaceValue,genExpanded,genPlaceUnits]},
       {id:"order",name:"השוואה, סדרות וציר מספרים",gens:[genCompare,genSequence,genNumberLine]},
-      {id:"addsub",name:"חיבור וחיסור עם ובלי המרה",gens:[genAddSub]}
+      {id:"addsub",name:"חיבור וחיסור עם ובלי המרה",gens:[genAddSub]},
+      {id:"wordas",name:"בעיות מילוליות בחיבור וחיסור",gens:[genWordAddSub]}
     ]},
   multdiv:{title:"כפל וחילוק",emoji:"✖️",color:"#0d9488",desc:"לוח הכפל, ב-10/100/1,000, בעשרות ומאות שלמות, סדר פעולות ובעיות",
     subs:[
@@ -1976,15 +2007,20 @@ function openTestDialog(){ $("testDialog").classList.remove("hidden"); }
 function closeTestDialog(){ $("testDialog").classList.add("hidden"); }
 function showOnly(id){ ["home","exercise","test","results"].forEach(s=>$(s).classList.toggle("hidden", s!==id)); }
 
-// 20 questions grouped by topic (5 each); inside every topic: easy, medium, medium, medium+, hard. Interactive diagonals excluded.
+// 25 questions: 4 topics + a word-problems section (5 each); inside every section: easy, medium, medium, medium+, hard. Interactive diagonals excluded.
 const TEST_LEVELS=["easy","med","med","medp","hard"];
+const TEST_MINUTES=55;
+const WORD_GENS=[genWordAddSub,genWordMul,genWordDiv,genChooseExpression,genFracStory];
+const TEST_WORD={title:"בעיות מילוליות",emoji:"📖",color:"#db2777"};
+function sectionInfo(k){ return k==="word" ? TEST_WORD : TOPICS[k]; }
 const LEVEL_LABEL={easy:"קל 😊",med:"בינוני 💪",medp:"בינוני+ 💪",hard:"קשה 🔥"};
 function buildTest(){
-  const topicOrder=["numbers","multdiv","fractions","geometry"];
+  const topicOrder=["numbers","multdiv","fractions","geometry","word"];
   const qs=[], seen=new Set();
   topicOrder.forEach(tk=>{
     TEST_LEVELS.forEach(lvl=>{
-      const gens=TOPICS[tk].subs.flatMap(s=>s.gens).filter(g=>g!==genDiagonalDraw);
+      const gens = tk==="word" ? WORD_GENS
+        : TOPICS[tk].subs.flatMap(s=>s.gens).filter(g=>g!==genDiagonalDraw && !WORD_GENS.includes(g));
       const q=freshQuestion(gens,lvl,seen,x=>x.type==="diagonals");
       q._topic=tk; q._level=lvl; qs.push(q);
     });
@@ -1993,7 +2029,7 @@ function buildTest(){
 }
 function startTest(){
   closeTestDialog();
-  state.test={questions:buildTest(), idx:0, answers:[], remaining:45*60, timerId:null, answered:false};
+  state.test={questions:buildTest(), idx:0, answers:[], remaining:TEST_MINUTES*60, timerId:null, answered:false};
   showOnly("test");
   renderTestQuestion();
   startTestTimer();
@@ -2018,7 +2054,7 @@ function renderTestQuestion(){
   $("tIdx").textContent=t.idx+1;
   $("tTotal").textContent=t.questions.length;
   $("tBar").style.width=(t.idx/t.questions.length*100)+"%";
-  const tp=TOPICS[q._topic], inTopic=t.questions.slice(0,t.idx+1).filter(x=>x._topic===q._topic).length;
+  const tp=sectionInfo(q._topic), inTopic=t.questions.slice(0,t.idx+1).filter(x=>x._topic===q._topic).length;
   const lvName=LEVEL_LABEL[q._level];
   $("tPrompt").innerHTML=`<div class="tsec" style="color:${tp.color}">${tp.emoji} ${tp.title} · שאלה ${inTopic} מתוך 5 · ${lvName}</div>`+q.prompt;
   $("tNext").innerHTML="";
@@ -2100,7 +2136,7 @@ function renderMistakes(){
   if(!items.length){ box.innerHTML='<div class="mist-none">🌟 אין אף טעות — כל הכבוד!</div>'; return; }
   let h='<h3 class="mist-title">📋 בואו נבין את הטעויות ('+items.length+')</h3>';
   items.forEach(({q,i,a})=>{
-    const tp=TOPICS[q._topic];
+    const tp=sectionInfo(q._topic);
     const right = q.type==="mc" ? (q.choices.find(c=>c.correct)||{}).html : q.type==="multi" ? q.answers.map(fmt).join(", ") : fmt(Number(q.answer));
     const given = a.given!==undefined ? a.given : '<i>לא נענתה</i>';
     h+='<div class="mist">'
@@ -2124,9 +2160,9 @@ function renderResults(correct,total,pct,byTopic,timeUp){
   $("rEmoji").textContent=emoji;
   $("rScore").innerHTML='הציון שלך: <b class="ltr">'+pct+'</b> &nbsp;(<span class="ltr">'+correct+'/'+total+'</span>)';
   $("rMsg").textContent=msg;
-  const names={numbers:"מספרים עד מיליון",multdiv:"כפל וחילוק",fractions:"שברים",geometry:"גאומטריה"};
+  const names={numbers:"מספרים עד מיליון",multdiv:"כפל וחילוק",fractions:"שברים",geometry:"גאומטריה",word:"בעיות מילוליות"};
   let rows="";
-  Object.keys(names).forEach(k=>{ const b=byTopic[k]||{c:0,n:0}; rows+='<div class="rrow"><span>'+TOPICS[k].emoji+' '+names[k]+'</span><b class="ltr">'+b.c+'/'+b.n+'</b></div>'; });
+  Object.keys(names).forEach(k=>{ const b=byTopic[k]||{c:0,n:0}; rows+='<div class="rrow"><span>'+sectionInfo(k).emoji+' '+names[k]+'</span><b class="ltr">'+b.c+'/'+b.n+'</b></div>'; });
   $("rBreak").innerHTML=rows;
   renderMistakes();
   let best=0; try{ best=Number(localStorage.getItem("gaya-math-besttest")||0)||0; }catch(e){}
@@ -2134,7 +2170,7 @@ function renderResults(correct,total,pct,byTopic,timeUp){
   else if(best>0){ $("rBest").textContent="🌟 השיא שלך: "+best; }
   else { $("rBest").textContent=""; }
   if(timeUp){ $("rTime").textContent="⏰ הזמן נגמר — הציון חושב לפי מה שנענה."; }
-  else { const used=45*60-Math.max(0,state.test.remaining), m=Math.floor(used/60), s=used%60; $("rTime").textContent="⏱️ זמן: "+m+":"+String(s).padStart(2,"0")+" דקות"; }
+  else { const used=TEST_MINUTES*60-Math.max(0,state.test.remaining), m=Math.floor(used/60), s=used%60; $("rTime").textContent="⏱️ זמן: "+m+":"+String(s).padStart(2,"0")+" דקות"; }
 }
 
 /* ========================= Self-tests (console) ========================= */
@@ -2171,14 +2207,23 @@ function runSelfTests(){
   // test-mode builder sanity
   for(let r=0;r<12;r++){
     const tq=buildTest();
-    if(tq.length!==20){console.error("buildTest length",tq.length);errors++;break;}
-    const ord=["numbers","multdiv","fractions","geometry"], lvls=["easy","med","med","medp","hard"];
+    if(tq.length!==25){console.error("buildTest length",tq.length);errors++;break;}
+    const ord=["numbers","multdiv","fractions","geometry","word"], lvls=["easy","med","med","medp","hard"];
     if(tq.some((q,i)=>q._topic!==ord[Math.floor(i/5)] || q._level!==lvls[i%5])){console.error("buildTest order: must be grouped by topic, rising inside each");errors++;break;}
-    if(new Set(tq.map(qKey)).size!==20){console.error("buildTest has a repeated question");errors++;break;}
+    if(new Set(tq.map(qKey)).size!==25){console.error("buildTest has a repeated question");errors++;break;}
     const cnt={};
     tq.forEach(q=>{ cnt[q._topic]=(cnt[q._topic]||0)+1; if(q.type==="diagonals"){console.error("test contains interactive diagonals");errors++;} });
-    if(Object.keys(cnt).length!==4 || Object.values(cnt).some(n=>n!==5)){console.error("buildTest not 5 per topic",cnt);errors++;break;}
+    if(Object.keys(cnt).length!==5 || Object.values(cnt).some(n=>n!==5)){console.error("buildTest not 5 per topic",cnt);errors++;break;}
+    if(tq.some(q=>!sectionInfo(q._topic))){console.error("test question without a section header");errors++;break;}
   }
+  // add/sub word problems: positive whole answers, within the level's range, note shows the answer
+  ["easy","med","medp","hard"].forEach(L=>{
+    for(let i=0;i<60;i++){
+      const q=genWordAddSub(L), max=lv(L,9999,99999,999999);
+      if(!(Number.isInteger(q.answer) && q.answer>0 && q.answer<=max)){console.error("genWordAddSub answer",L,q.answer);errors++;break;}
+      if(!q.note || q.note.indexOf(fmt(q.answer))<0){console.error("genWordAddSub note lacks answer",L,q.note);errors++;break;}
+    }
+  });
   if(errors===0) console.log("%c✓ self-tests passed ("+allGens.length+" generators × 4 levels + test builder)","color:#1aa85a;font-weight:bold");
   else console.error("✗ self-tests: "+errors+" check(s) failed");
   return errors;
