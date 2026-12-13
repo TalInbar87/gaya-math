@@ -584,7 +584,9 @@ function genCompare(L){
   };
 }
 function genSequence(L){
-  const step=pick(lv(L,[10,20,50,100],[100,250,500,1000],[1000,2500,5000,10000,20000]));
+  // jumps are always in 5s (5, 10, 25… — never 4 or 8), and the numbers are not round:
+  // they have tens and units, and often cross a thousand / ten-thousand (the tricky part)
+  const step=pick(lv(L,[5,10,20,25,50,100],[5,10,15,25,50,100,250,500],[15,25,50,75,125,250,500,1000,2500]));
   const dir = L==='easy'?1:(L==='hard'?pick([1,-1]):pick([1,1,-1]));
   // easy: 4 numbers + 1 blank at the end; medium: 4 + 2 blanks at the end;
   // hard: 7 numbers with 3 blanks anywhere (two neighbours always stay visible, so the jump can be found)
@@ -595,7 +597,16 @@ function genSequence(L){
     do{ blanks=shuffle([0,1,2,3,4,5,6]).slice(0,3).sort((x,y)=>x-y); }
     while(![0,1,2,3,4,5].some(i=>!blanks.includes(i)&&!blanks.includes(i+1)));
   } else blanks=[len-2,len-1];
-  const start = dir>0 ? rint(2,60)*step : rint(len+2,60)*step;
+  const lo=lv(L,100,1000,10000), hi=lv(L,9999,99999,899999);
+  let start;
+  if(Math.random()<0.6){   // cross a round boundary somewhere in the middle of the sequence
+    const unit=pick(lv(L,[100,1000],[1000,10000],[1000,10000,100000]));
+    const B=unit*rint(Math.max(1,Math.ceil(lo/unit)+1), Math.max(2,Math.floor(hi/unit)-1));
+    const j=rint(1,len-2), off=rint(1,Math.max(1,step-1));
+    start = dir>0 ? B-step*j-off+step : B+step*j+off-step;
+  } else start=rint(lo,hi);
+  if(start%10===0) start+=pick([5,3,7,1,9]);          // make sure there are units
+  if(dir<0 && start-step*(len-1)<1) start+=step*len;
   const terms=[]; for(let i=0;i<len;i++) terms.push(start+dir*step*i);
   const sep='<span class="sep">,</span>';
   // math order: left to right. Each term carries its own comma, so a line never starts with an orphan separator.
